@@ -20,7 +20,7 @@ const START_PRODUCTS = ['Sanjeevani Prevnca Onco Care', 'Prevnca Breast Cancer C
 const SHEETS = {
   MRs:      ['ID', 'Name', 'Phone', 'Role', 'Active', 'Key', 'Created', 'Target Doctors', 'Target Chemists'],
   Products: ['Product', 'Active', 'Pack', 'MRP', 'PTR', 'PTS'],
-  Parties:  ['ID', 'Type', 'Name', 'Speciality', 'Clinic', 'Area', 'Phone', 'Address', 'Category', 'Lat', 'Lng', 'MR_ID', 'MR Name', 'Created', 'City', 'DOB', 'Anniversary'],
+  Parties:  ['ID', 'Type', 'Name', 'Speciality', 'Clinic', 'Area', 'Phone', 'Address', 'Category', 'Lat', 'Lng', 'MR_ID', 'MR Name', 'Created', 'City', 'DOB', 'Anniversary', 'Visit Days', 'Visit Dates', 'Visit Time', 'Days Set'],
   Plan:     ['Date', 'MR_ID', 'MR Name', 'Area', 'Time'],
   Visits:   ['ID', 'Date', 'Time', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Area', 'Products', 'Interest', 'Assessment', 'Samples', 'Remarks', 'Order Note', 'Next Date', 'Next Time', 'Lat', 'Lng', 'Map Link', 'Met', 'Not Met Reason', 'RCPA', 'Discount %', 'Scheme', 'Order Value'],
   Samples:  ['Date', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Product', 'Qty', 'Visit_ID'],
@@ -57,7 +57,7 @@ const API_ = {
   savePlanSlot, planSlots, deletePlanSlot, autoPlan, deleteParty, importParties, uploadFile,
   uploadLibrary, deleteLibrary, setRate, monthlySummary, partyFiles, deleteFile, saveTourPlan,
   tourPlan, copyTourMonth, approveTour, issueStock, setTargets, addMR, setMRActive, editMR,
-  removeMR, backupSheet, resetMRLink, saveProduct
+  removeMR, backupSheet, resetMRLink, saveProduct, planMany
 };
 function doPost(e) {
   let out;
@@ -184,6 +184,28 @@ const num_ = v => { const n = Number(String(v || '').replace(/[^0-9.]/g, '')); r
 const money_ = n => Math.round(n * 100) / 100;
 function rateCard_() { return rows_('Products').filter(p => String(p.Active).toLowerCase() !== 'no').map(p => ({ product: p.Product, pack: p.Pack, mrp: p.MRP, ptr: p.PTR, pts: p.PTS })); }
 function library_() { return rows_('Library').reverse().map(r => ({ id: r.ID, title: r.Title, product: r.Product, type: r.Type, link: r.Link, date: r.Date })); }
+const WEEK_ = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function addDays_(ymd, n) { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+/** Is `ymd` one of this doctor's fixed visit days (weekday) or dates (day of month)? */
+function onDay_(p, ymd) {
+  const days = String(p['Visit Days'] || ''), dates = String(p['Visit Dates'] || '');
+  if (!days && !dates) return false;
+  const d = new Date(ymd + 'T12:00:00Z');
+  return (!!days && days.split(',').indexOf(WEEK_[d.getUTCDay()]) >= 0) || (!!dates && dates.split(',').map(Number).indexOf(d.getUTCDate()) >= 0);
+}
+/** Oldest planned visit (last 14 days) or latest fixed-day visit (last 7 days) that has not happened yet.
+ *  It keeps showing on the next days (follow-up list, plan) until the MR meets them. */
+function slotIndex_(slots, today) { const from = addDays_(today, -14), o = {}; slots.forEach(s => { if (s.Date >= from && s.Date < today) (o[s.Party_ID] = o[s.Party_ID] || []).push(s.Date); }); return o; }
+function carry_(p, lastMetDate, slotIdx, today) {
+  let miss = '', why = '';
+  (slotIdx[p.ID] || []).forEach(d => { if (d < today && d > lastMetDate && (!miss || d < miss)) { miss = d; why = 'plan'; } });
+  const created = String(p.Created || '').slice(0, 10), set = String(p['Days Set'] || '');
+  for (let k = 1; k <= 7; k++) { // latest missed fixed day
+    const d = addDays_(today, -k);
+    if (d > lastMetDate && d >= created && d > set && onDay_(p, d)) { if (!miss || d < miss) { miss = d; why = 'day'; } break; }
+  }
+  return miss ? { date: miss, why: why } : null;
+}
 function daysBetween_(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5); }
 
 // ---------- auth ----------
@@ -206,6 +228,7 @@ function boot(key) {
   const visits = rows_('Visits');
   const myVisits = visits.filter(v => v.MR_ID === u.ID);
   const last = lastMet_(visits);
+  const slotsAll = rows_('DayPlan'), slotIdx = slotIndex_(slotsAll, today);
   const out = parties.map(p => {
     const lv = last[p.ID];
     const gap = DUE_DAYS[p.Category] || 30;
@@ -218,12 +241,14 @@ function boot(key) {
       visitedToday: !!lv && lv.Date === today,
       notMetToday: visits.some(v => v.Party_ID === p.ID && v.Date === today && !met_(v)),
       due: !lv || since >= gap,
-      dob: p.DOB, anniversary: p.Anniversary
+      dob: p.DOB, anniversary: p.Anniversary,
+      visitDays: p['Visit Days'] || '', visitDates: p['Visit Dates'] || '', visitTime: p['Visit Time'] || '',
+      dayToday: onDay_(p, today), carry: carry_(p, lv ? lv.Date : '', slotIdx, today)
     };
   });
   const now = time_();
   const att = rows_('Attendance').find(r => r.MR_ID === u.ID && r.Date === today);
-  const dayPlan = rows_('DayPlan').filter(r => r.MR_ID === u.ID && r.Date === today).sort((a, b) => a.Time.localeCompare(b.Time))
+  const dayPlan = slotsAll.filter(r => r.MR_ID === u.ID && r.Date === today).sort((a, b) => a.Time.localeCompare(b.Time))
     .map(r => ({ id: r.ID, time: r.Time, partyId: r.Party_ID, party: r['Party Name'], type: r.Type, area: r.Area, status: planStatus_(r, myVisits, now, today) }));
   const month = today.slice(0, 7);
   const tour = rows_('TourPlan').filter(r => r.MR_ID === u.ID && r.Month === month).map(r => ({ date: r.Date, area: r.Area, status: r.Status }));
@@ -280,7 +305,10 @@ function saveParty(key, p) {
     Type: type, Name: name, Speciality: clean_(p.speciality, 40), Clinic: clean_(p.clinic, 80), Area: clean_(p.area, 60), City: clean_(p.city, 60),
     Phone: digits_(p.phone).slice(-12), Address: clean_(p.address, 200), Category: ['A', 'B', 'C'].indexOf(p.category) >= 0 ? p.category : 'B',
     Lat: p.lat ? String(Number(p.lat).toFixed(6)) : '', Lng: p.lng ? String(Number(p.lng).toFixed(6)) : '',
-    DOB: /^\d{2}-\d{2}$/.test(p.dob || '') ? p.dob : '', Anniversary: /^\d{2}-\d{2}$/.test(p.anniversary || '') ? p.anniversary : ''
+    DOB: /^\d{2}-\d{2}$/.test(p.dob || '') ? p.dob : '', Anniversary: /^\d{2}-\d{2}$/.test(p.anniversary || '') ? p.anniversary : '',
+    'Visit Days': WEEK_.filter(d => String(p.visitDays || '').split(',').indexOf(d) >= 0).join(','),
+    'Visit Dates': Array.from(new Set(String(p.visitDates || '').split(/[^0-9]+/).map(Number).filter(n => n >= 1 && n <= 31))).sort((a, b) => a - b).join(','),
+    'Visit Time': /^\d{2}:\d{2}$/.test(p.visitTime || '') ? p.visitTime : ''
   };
   return withLock_(() => {
     const norm = x => String(x || '').toLowerCase().replace(/^dr\.?\s*/, '').replace(/\s+/g, ' ').trim();
@@ -290,10 +318,11 @@ function saveParty(key, p) {
       const ex = rows_('Parties').find(r => r.ID === p.id);
       if (!ex || !canSee_(u, ex)) throw new Error('Record nahi mila.');
       if (!rec.Lat && ex.Lat) { rec.Lat = ex.Lat; rec.Lng = ex.Lng; }
+      if (rec['Visit Days'] !== (ex['Visit Days'] || '') || rec['Visit Dates'] !== (ex['Visit Dates'] || '')) rec['Days Set'] = today_();
       updateRow_('Parties', ex._row, rec);
       return p.id;
     }
-    rec.ID = id_(); rec.MR_ID = u.ID; rec['MR Name'] = u.Name; rec.Created = now_();
+    rec.ID = id_(); rec.MR_ID = u.ID; rec['MR Name'] = u.Name; rec.Created = now_(); rec['Days Set'] = today_();
     append_('Parties', rec);
     return rec.ID;
   });
@@ -384,6 +413,9 @@ function dayReport(key) {
   const tomorrow = Utilities.formatDate(new Date(Date.now() + 864e5), CONFIG.TIMEZONE, 'yyyy-MM-dd');
   const lastByParty = lastMet_(rows_('Visits'));
   const fTomorrow = Object.keys(lastByParty).map(k => lastByParty[k]).filter(v => v.MR_ID === u.ID && v['Next Date'] === tomorrow);
+  const allSlots = slotIndex_(rows_('DayPlan'), tomorrow), mine = rows_('Parties').filter(p => p.MR_ID === u.ID);
+  const leftToday = mine.filter(p => { const lv = lastByParty[p.ID]; return !(lv && lv.Date === today) && carry_(p, lv ? lv.Date : '', allSlots, tomorrow); });
+  const fixedTomorrow = mine.filter(p => onDay_(p, tomorrow) && leftToday.indexOf(p) < 0);
   const lines = [];
   lines.push('*Daily Report - ' + u.Name + '*');
   lines.push('Date: ' + Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'dd MMM yyyy'));
@@ -408,6 +440,8 @@ function dayReport(key) {
     lines.push('');
     lines.push('*Kal ke follow-up:* ' + fTomorrow.map(v => v['Party Name'] + (v['Next Time'] ? ' ' + v['Next Time'] : '')).join(', '));
   }
+  if (leftToday.length) { lines.push(''); lines.push('*Chhoote visit (kal ki list mein):* ' + leftToday.map(p => p.Name).join(', ')); }
+  if (fixedTomorrow.length) { lines.push(''); lines.push('*Kal inka din hai:* ' + fixedTomorrow.map(p => p.Name + (p['Visit Time'] ? ' ' + p['Visit Time'] : '')).join(', ')); }
   return lines.join('\n');
 }
 
@@ -484,12 +518,16 @@ function managerData(key, date) {
 function missedVisits_(date) {
   const parties = rows_('Parties');
   const last = lastMet_(rows_('Visits'), date);
+  const slots = slotIndex_(rows_('DayPlan'), date);
   const out = [];
   parties.forEach(p => {
     const lv = last[p.ID];
     const gap = DUE_DAYS[p.Category] || 30;
     const base = { mrId: p.MR_ID, mr: p['MR Name'], party: p.Name, type: p.Type, area: p.Area, city: p.City, phone: p.Phone, category: p.Category };
-    if (lv && lv['Next Date'] && lv['Next Date'] < date) {
+    const c = carry_(p, lv ? lv.Date : '', slots, date);
+    if (c) {
+      out.push(Object.assign(base, { kind: 'plan', since: c.date, days: daysBetween_(c.date, date), lastVisit: lv ? lv.Date : '', reason: (c.why === 'plan' ? 'Plan mein ' : 'Fix din ') + dm_(c.date) + ' tha, visit nahi hui' }));
+    } else if (lv && lv['Next Date'] && lv['Next Date'] < date) {
       out.push(Object.assign(base, { kind: 'followup', since: lv['Next Date'], days: daysBetween_(lv['Next Date'], date), lastVisit: lv.Date, reason: 'Follow-up ki date ' + dm_(lv['Next Date']) + ' thi, abhi tak nahi mile' }));
     } else if (lv && daysBetween_(lv.Date, date) > gap) {
       out.push(Object.assign(base, { kind: 'overdue', since: lv.Date, days: daysBetween_(lv.Date, date), lastVisit: lv.Date, reason: 'Aakhri visit ' + dm_(lv.Date) + ' ko, ' + daysBetween_(lv.Date, date) + ' din ho gaye' }));
@@ -563,22 +601,31 @@ function deletePlanSlot(key, id) {
   });
 }
 /** Fills a day's plan with due / follow-up parties of an area, one every `gap` minutes from `start`. */
-function autoPlan(key, start, gap, date, area) {
+function autoPlan(key, start, gap, date, area, areaOnly) {
   const d = boot(key);
   date = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : d.today;
   const cur = planSlots(key, date);
   area = clean_(area, 60) || (date === d.today ? d.todayArea : cur.area);
-  if (!area) throw new Error('Pehle area chuniye.');
   const planned = cur.slots.map(x => x.partyId);
-  const pick = d.parties.filter(p => p.area === area && planned.indexOf(p.id) < 0 && !(date === d.today && p.visitedToday))
-    .sort((a, b) => ((b.nextDate && b.nextDate <= date) - (a.nextDate && a.nextDate <= date)) || (b.due - a.due) || (a.type === 'Doctor' ? -1 : 1));
+  // must-meet first, from any area: missed earlier (carried over), then today's fixed visit day/date
+  const must = p => areaOnly ? 0 : (p.carry && date >= d.today ? 2 : 0) + (onDay_({ 'Visit Days': p.visitDays, 'Visit Dates': p.visitDates }, date) ? 1 : 0);
+  const pick = d.parties.filter(p => ((area && p.area === area) || must(p)) && planned.indexOf(p.id) < 0 && !(date === d.today && p.visitedToday))
+    .sort((a, b) => (must(b) - must(a)) || ((b.nextDate && b.nextDate <= date) - (a.nextDate && a.nextDate <= date)) || (b.due - a.due) || (a.type === 'Doctor' ? -1 : 1));
+  if (!area && !pick.length) throw new Error('Pehle area chuniye.');
   let [h, m] = (/^\d{2}:\d{2}$/.test(start || '') ? start : '10:00').split(':').map(Number);
   gap = Math.max(10, Math.min(120, Number(gap) || 30));
   const last = cur.slots.length ? cur.slots[cur.slots.length - 1].time : '';
   if (last) { const [lh, lm] = last.split(':').map(Number); if (lh * 60 + lm >= h * 60 + m) { const t = lh * 60 + lm + gap; h = Math.floor(t / 60); m = t % 60; } }
   let n = 0;
-  pick.forEach(p => { if (h >= 20) return; savePlanSlot(key, { partyId: p.id, date: date, time: ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2) }); n++; const t = h * 60 + m + gap; h = Math.floor(t / 60); m = t % 60; });
+  pick.forEach(p => { if (p.visitTime && must(p)) { savePlanSlot(key, { partyId: p.id, date: date, time: p.visitTime }); n++; return; } if (h >= 20) return; savePlanSlot(key, { partyId: p.id, date: date, time: ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2) }); n++; const t = h * 60 + m + gap; h = Math.floor(t / 60); m = t % 60; });
   return n;
+}
+
+/** Adds several parties to one date's plan at once: items = [{partyId, time}]. */
+function planMany(key, date, items) {
+  if (!Array.isArray(items) || !items.length) return 0;
+  items.slice(0, 60).forEach(x => savePlanSlot(key, { partyId: x.partyId, date: date, time: x.time }));
+  return Math.min(items.length, 60);
 }
 
 // ---------- delete a doctor / chemist ----------
