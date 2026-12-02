@@ -14,23 +14,83 @@ const CONFIG = {
   TIMEZONE: 'Asia/Kolkata',
   PUBLIC_URL: 'https://mamosures-cpu.github.io/mr-app/'   // app ka page (GitHub). Khaali '' rakhein to Google wala link chalega.
 };
-const START_PRODUCTS = ['Sanjeevani Prevnca Onco Care', 'Prevnca Breast Cancer Care', 'Shashvi Night', 'Parcid', 'Stressnil'];
+const START_PRODUCTS = ['Sanjeevani Prevnca Onco Care', 'Prevnca Breast Cancer Care', 'Shashvi Night', 'Parcid', 'Stressnil']; // purane demo naam (price list aane par band)
+const START_GIFTS = ['Pen', 'Diary', 'Calendar'];
+const PRICE_LIST_VERSION = '2026-v1';
+const PRICE_LIST = [ // [Product, Pack, Indication, Box Qty, MRP, PTR, Scheme] — company price list 2026
+  ["Shashvi Acidity X Syp", "200ML", "Acidity", "50", 180, 144, "3+1"],
+  ["Shashvi Aptifit Syp", "200ML", "Acidity", "60", 199, 159.2, "3+1"],
+  ["Shashvi Arogya Gold Tab", "30T", "Immunity, Overall Wellness", "100", 549, 439.2, "3+1"],
+  ["Shashvi Ashwagandha Ghanvati Tab 60T", "60T", "Overall Health, Sleep", "100", 234, 187.2, "3+1"],
+  ["Shashvi Ashwagandha Ghanvati Tab 500T", "500T", "Overall Health, Sleep", "NA", 1440, 600, ""],
+  ["Shashvi Ashwaraj Capsules", "30 CAPS", "Vigor, Vitality & Sexual Disorder", "100", 495, 396, "3+1"],
+  ["Shashvi Chandraprabha Tab", "60N", "Urine, Kidney", "100", 210, 168, "3+1"],
+  ["Shashvi Chyawanprash With Kesar", "500G", "Overall Health", "32 OR 20", 370, 308.36, "3+1"],
+  ["Shashvi Dybo 100 Gold Tab", "30T", "Diabetes", "100", 999, 799.2, "3+1"],
+  ["Shashvi Gokshuru Extract Tab", "60N", "Kidney", "100", 210, 168, "3+1"],
+  ["Shashvi Guduchi Extract Tab 60T", "60T", "Fever, Immunity", "100", 155, 124, "3+1"],
+  ["Shashvi Guduchi Extract Tab 500T", "500T", "Fever, Immunity", "1", 1290, 550, ""],
+  ["Shashvi Hadjod Extract Tab", "60N", "Bones", "100", 210, 168, "3+1"],
+  ["Shashvi Haridra Extract Tablet 60T", "60T", "Liver, Stomach", "100", 180, 144, "3+1"],
+  ["Shashvi Haridra Extract Tablet 500T", "500T", "Liver, Stomach", "1", 1990, 750, ""],
+  ["Shashvi Kouch Beej Extract", "60N", "Infertility", "100", 210, 168, "3+1"],
+  ["Shashvi Lasuna Extract Tab", "60N", "Heart", "100", 210, 168, "3+1"],
+  ["Shashvi Liv 100 Syp", "200ML", "Liver, Spleen", "50", 218, 174.4, "3+1"],
+  ["Shashvi Liv 100 Tablets", "60T", "Liver, Spleen", "100", 199, 159.2, "3+1"],
+  ["Shashvi Lukor X-SF Syr", "200ML", "Women Health", "50", 240, 192, "3+1"],
+  ["Shashvi Madhur Virechan Tab", "60N", "Constipation Reliever", "100", 240, 192, "3+1"],
+  ["Shashvi Mahasudarshan Ghanvati 60T", "60T", "Fever High", "100", 250, 200, "3+1"],
+  ["Shashvi Mahasudarshan Ghanvati 500T", "500T", "Fever High", "1", 1390, 1112, "3+1"],
+  ["Shashvi Malish - Pain Mukti Balm", "47G", "Critical Joint & Muscular Pain", "72", 290, 232, "3+1"],
+  ["Shashvi Medohar Guggulu Tab", "60T", "Weight Loss", "100", 210, 168, "3+1"],
+  ["Shashvi Motapa Nashak Tab", "60N", "Weight Loss", "100", 210, 168, "3+1"],
+  ["Shashvi Multivitamin Syp", "200ML", "Multi Vitamin & Mineral", "60", 260, 208, "3+1"],
+  ["Shashvi Multivitamin Tab", "60N", "Multi Vitamin & Mineral", "100", 260, 208, "3+1"],
+  ["Shashvi Natural Raw Honey 35KG", "35KG", "Overall Health", "1", 11445, 11445, ""],
+  ["Shashvi Natural Raw Honey 5 KG", "5 KG", "Overall Health", "1", 2725, 1635, ""],
+  ["Shashvi Natural Raw Honey 1 KG P", "1 KG P", "Overall Health", "12", 545, 454.2, "3+1"],
+  ["Shashvi Natural Raw Honey 500G P", "500G P", "Overall Health", "30", 324, 270.02, "3+1"],
+  ["Shashvi Natural Raw Honey 250G P", "250G P", "Overall Health", "48", 198, 165.01, "3+1"],
+  ["Shashvi Natural Raw Honey 100G P", "100G P", "Overall Health", "100", 95, 79.17, "3+1"],
+  ["Shashvi Natural Raw Honey 50G P", "50G P", "Overall Health", "120", 54, 45, "3+1"],
+  ["Shashvi Natural Raw Honey 25G P", "25G P", "Overall Health", "180", 30, 25, "3+1"],
+  ["Shashvi Natural Raw Honey 65G G", "65G G", "Overall Health", "64", 60, 50, "3+1"],
+  ["Shashvi Neem Extract Tablet 60T", "60T", "Skin & Blood Impurities", "100", 210, 168, "3+1"],
+  ["Shashvi Neem Extract Tablet 500T", "500T", "Skin & Blood Impurities", "1", 1190, 500, ""],
+  ["Shashvi Night Ointment", "50G", "Sleep, Stress, Migraine, Pain", "40", 295, 236, "3+1"],
+  ["Shashvi Pain Relief Syp", "200ML", "Pain Relief", "50", 245, 196, "3+1"],
+  ["Shashvi Parcid Tablet", "60N", "Acidity", "100", 180, 144, "3+1"],
+  ["Shashvi Raktashodhak Vati", "60T", "Skin & Blood Impurities", "100", 225, 180, "3+1"],
+  ["Shashvi Salai (Salaki) Guggul Extract Tablet", "60N", "Joint Pain", "100", 210, 168, "3+1"],
+  ["Shashvi Shatavari Extract Tab", "60N", "Women Health", "100", 210, 168, "3+1"],
+  ["Shashvi Stressnil Memory + Capsules 10 CAPS", "10 CAPS", "Stress, Mind Balance, Memory", "100", 120, 96, "3+1"],
+  ["Shashvi Stressnil Memory + Capsules 30 CAPS", "30 CAPS", "Stress, Mind Balance, Memory", "100", 399, 319.2, "3+1"],
+  ["Shashvi Triphala Extract Tab", "60N", "Tridosh Nashak", "100", 210, 168, "3+1"],
+  ["Shashvi Tulsi Extract Tab 60T", "60T", "Infection, Cold & Cough", "100", 155, 124, "3+1"],
+  ["Shashvi Tulsi Extract Tab 500T", "500T", "Infection, Cold & Cough", "1", 1340, 600, ""],
+  ["Shashvi Cofcol", "100ML", "Cough Syrup", "150", 120, 96, "3+1"],
+  ["Prevnca Onco Care", "50ML", "Cancer Active Care", "1", 4690, 3752, "3+1"],
+  ["Prevnca Breast Cancer Care", "50ML", "Breast Cancer Care", "1", 4999, 3999.2, "3+1"],
+  ["Pidanash", "60T", "Pain Relief Tablet", "NA", 399, 319.2, "3+1"],
+  ["Malish Liniment", "75ML", "Fast Pain Relief Oil", "150", 270, 216, "3+1"]
+];
 // ==================================================
 
 const SHEETS = {
   MRs:      ['ID', 'Name', 'Phone', 'Role', 'Active', 'Key', 'Created', 'Target Doctors', 'Target Chemists'],
-  Products: ['Product', 'Active', 'Pack', 'MRP', 'PTR', 'PTS'],
+  Products: ['Product', 'Active', 'Pack', 'MRP', 'PTR', 'PTS', 'Indication', 'Box Qty', 'Scheme', 'Kind'],
   Parties:  ['ID', 'Type', 'Name', 'Speciality', 'Clinic', 'Area', 'Phone', 'Address', 'Category', 'Lat', 'Lng', 'MR_ID', 'MR Name', 'Created', 'City', 'DOB', 'Anniversary', 'Visit Days', 'Visit Dates', 'Visit Time', 'Days Set'],
   Plan:     ['Date', 'MR_ID', 'MR Name', 'Area', 'Time'],
-  Visits:   ['ID', 'Date', 'Time', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Area', 'Products', 'Interest', 'Assessment', 'Samples', 'Remarks', 'Order Note', 'Next Date', 'Next Time', 'Lat', 'Lng', 'Map Link', 'Met', 'Not Met Reason', 'RCPA', 'Discount %', 'Scheme', 'Order Value'],
+  Visits:   ['ID', 'Date', 'Time', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Area', 'Products', 'Interest', 'Assessment', 'Samples', 'Remarks', 'Order Note', 'Next Date', 'Next Time', 'Lat', 'Lng', 'Map Link', 'Met', 'Not Met Reason', 'RCPA', 'Discount %', 'Scheme', 'Order Value', 'Distance m', 'Chemist Stock'],
   Samples:  ['Date', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Product', 'Qty', 'Visit_ID'],
   Calls:    ['ID', 'Date', 'Time', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Via', 'Outcome', 'Notes'],
   Attendance: ['Date', 'MR_ID', 'MR Name', 'Start Time', 'Start Map', 'End Time', 'End Map'],
   DayPlan:  ['ID', 'Date', 'MR_ID', 'MR Name', 'Time', 'Party_ID', 'Party Name', 'Type', 'Area'],
   TourPlan: ['Month', 'Date', 'MR_ID', 'MR Name', 'Area', 'Status', 'Updated'],
-  StockIssue: ['Date', 'MR_ID', 'MR Name', 'Product', 'Qty', 'Note'],
+  StockIssue: ['Date', 'MR_ID', 'MR Name', 'Product', 'Qty', 'Note', 'From', 'By', 'Time'],
   Orders:   ['Date', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Product', 'Qty', 'Visit_ID', 'Rate', 'Discount %', 'Value'],
   RCPA:     ['Date', 'MR_ID', 'MR Name', 'Chemist', 'Doctor', 'Product', 'Qty', 'Visit_ID'],
+  ChemStock: ['Date', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Product', 'Qty', 'Visit_ID'],
   Library:  ['ID', 'Date', 'Title', 'Product', 'Type', 'Link', 'Drive_ID', 'Uploaded By'],
   Files:    ['ID', 'Date', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'File Name', 'Type', 'Link', 'Drive_ID', 'Note']
 };
@@ -57,7 +117,7 @@ const API_ = {
   savePlanSlot, planSlots, deletePlanSlot, autoPlan, deleteParty, importParties, uploadFile,
   uploadLibrary, deleteLibrary, setRate, monthlySummary, partyFiles, deleteFile, saveTourPlan,
   tourPlan, copyTourMonth, approveTour, issueStock, setTargets, addMR, setMRActive, editMR,
-  removeMR, backupSheet, resetMRLink, saveProduct, planMany
+  removeMR, backupSheet, resetMRLink, saveProduct, planMany, loadPriceList
 };
 function doPost(e) {
   let out;
@@ -76,7 +136,7 @@ function doPost(e) {
 /** Run once from the Apps Script editor. Creates all tabs, products and the manager's link. */
 function setup() {
   Object.keys(SHEETS).forEach(sh_);
-  if (!rows_('Products').length) START_PRODUCTS.forEach(p => append_('Products', { Product: p, Active: 'Yes' }));
+  loadPriceList_();
   let mgr = rows_('MRs').find(r => r.Role === 'Manager');
   if (!mgr) {
     mgr = { ID: id_(), Name: CONFIG.MANAGER_NAME, Phone: digits_(CONFIG.MANAGER_PHONE), Role: 'Manager', Active: 'Yes', Key: key_(), Created: now_() };
@@ -99,11 +159,13 @@ function sh_(name) {
   try { s = ss.getSheetByName(name); } catch (e) { s = ss.getSheets().find(x => x.getName() === name) || null; }
   if (!s) {
     s = ss.insertSheet(name);
+    if (s.getMaxColumns() < SHEETS[name].length) s.insertColumnsAfter(s.getMaxColumns(), SHEETS[name].length - s.getMaxColumns());
     s.getRange(1, 1, 1000, SHEETS[name].length).setNumberFormat('@');
     s.getRange(1, 1, 1, SHEETS[name].length).setValues([SHEETS[name]]).setFontWeight('bold').setBackground('#e6f2ee');
     s.setFrozenRows(1);
   } else if (!sh_.checked[name]) {
     const n = SHEETS[name].length;
+    if (s.getMaxColumns() < n) s.insertColumnsAfter(s.getMaxColumns(), n - s.getMaxColumns());
     const head = s.getRange(1, 1, 1, n).getValues()[0];
     if (head.some((h, i) => String(h) !== SHEETS[name][i])) s.getRange(1, 1, 1, n).setValues([SHEETS[name]]).setFontWeight('bold').setBackground('#e6f2ee');
   }
@@ -162,12 +224,23 @@ function dm_(ymd) { if (!ymd) return ''; return Utilities.formatDate(new Date(ym
 const met_ = v => String(v.Met || '').toLowerCase() !== 'no';
 const mapLink_ = l => l && l.lat ? 'https://maps.google.com/?q=' + Number(l.lat).toFixed(6) + ',' + Number(l.lng).toFixed(6) : '';
 function lastMet_(visits, upto) { const last = {}; visits.forEach(v => { if (!met_(v) || (upto && v.Date > upto)) return; const l = last[v.Party_ID]; if (!l || (v.Date + v.Time) >= (l.Date + l.Time)) last[v.Party_ID] = v; }); return last; }
-function stockFor_(mrId) {
-  const o = {};
-  rows_('StockIssue').filter(r => r.MR_ID === mrId).forEach(r => { o[r.Product] = o[r.Product] || { issued: 0, given: 0 }; o[r.Product].issued += Number(r.Qty) || 0; });
-  rows_('Samples').filter(r => r.MR_ID === mrId).forEach(r => { o[r.Product] = o[r.Product] || { issued: 0, given: 0 }; o[r.Product].given += Number(r.Qty) || 0; });
-  return Object.keys(o).sort().map(k => ({ product: k, issued: o[k].issued, given: o[k].given, balance: o[k].issued - o[k].given }));
+/** Sample / gift stock of one person (MR or manager): received - handed to MRs - given to doctors. */
+function stockFor_(mrId, issueRows, sampleRows) {
+  const o = {}, g = k => (o[k] = o[k] || { issued: 0, out: 0, given: 0 });
+  (issueRows || rows_('StockIssue')).forEach(r => { if (r.MR_ID === mrId) g(r.Product).issued += Number(r.Qty) || 0; if (r.From === mrId) g(r.Product).out += Number(r.Qty) || 0; });
+  (sampleRows || rows_('Samples')).forEach(r => { if (r.MR_ID === mrId) g(r.Product).given += Number(r.Qty) || 0; });
+  return Object.keys(o).sort().map(k => ({ product: k, issued: o[k].issued, out: o[k].out, given: o[k].given, balance: o[k].issued - o[k].out - o[k].given }));
 }
+/** Straight-line distance in metres between two points. */
+function distM_(a1, o1, a2, o2) {
+  const r = x => x * Math.PI / 180, R = 6371000;
+  const dA = r(a2 - a1), dO = r(o2 - o1);
+  const h = Math.sin(dA / 2) * Math.sin(dA / 2) + Math.cos(r(a1)) * Math.cos(r(a2)) * Math.sin(dO / 2) * Math.sin(dO / 2);
+  return Math.round(2 * R * Math.asin(Math.min(1, Math.sqrt(h))));
+}
+const ll_ = link => { const m = String(link || '').match(/q=(-?[\d.]+),(-?[\d.]+)/); return m ? m[1] + ',' + m[2] : ''; };
+const isGift_ = p => String(p.Kind || '').toLowerCase() === 'gift';
+const active_ = p => String(p.Active).toLowerCase() !== 'no';
 function planStatus_(slot, visits, now, today) {
   const v = visits.filter(x => x.Party_ID === slot.Party_ID && x.Date === slot.Date).pop();
   if (v) return met_(v) ? 'done' : 'notmet';
@@ -182,7 +255,7 @@ function soonDays_(mmdd, today) { // days until next MM-DD from today (0..365)
 }
 const num_ = v => { const n = Number(String(v || '').replace(/[^0-9.]/g, '')); return isFinite(n) ? n : 0; };
 const money_ = n => Math.round(n * 100) / 100;
-function rateCard_() { return rows_('Products').filter(p => String(p.Active).toLowerCase() !== 'no').map(p => ({ product: p.Product, pack: p.Pack, mrp: p.MRP, ptr: p.PTR, pts: p.PTS })); }
+function rateCard_(prods) { return (prods || rows_('Products')).filter(p => active_(p) && !isGift_(p)).map(p => ({ product: p.Product, pack: p.Pack, mrp: p.MRP, ptr: p.PTR, pts: p.PTS, ind: p.Indication, box: p['Box Qty'], scheme: p.Scheme })); }
 function library_() { return rows_('Library').reverse().map(r => ({ id: r.ID, title: r.Title, product: r.Product, type: r.Type, link: r.Link, date: r.Date })); }
 const WEEK_ = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function addDays_(ymd, n) { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -260,10 +333,12 @@ function boot(key) {
   const calls = rows_('Calls').filter(c => c.MR_ID === u.ID && c.Date === today);
   const samples = rows_('Samples').filter(s => s.MR_ID === u.ID && s.Date === today);
   const mgr = rows_('MRs').find(r => r.Role === 'Manager');
+  const prods = rows_('Products');
   return {
     user: pub_(u), today: today, appName: CONFIG.APP_NAME, company: CONFIG.COMPANY_NAME || '',
-    products: rows_('Products').filter(p => String(p.Active).toLowerCase() !== 'no').map(p => p.Product),
-    rateCard: rateCard_(), library: library_(),
+    products: prods.filter(p => active_(p) && !isGift_(p)).map(p => p.Product),
+    gifts: prods.filter(p => active_(p) && isGift_(p)).map(p => p.Product),
+    rateCard: rateCard_(prods), library: library_(),
     parties: out,
     areas: Array.from(new Set(out.map(p => p.area).filter(Boolean))).sort(),
     cities: Array.from(new Set(out.map(p => p.city).filter(Boolean))).sort(),
@@ -334,7 +409,7 @@ function partyHistory(key, partyId) {
   if (!p || !canSee_(u, p)) throw new Error('Record nahi mila.');
   const visits = rows_('Visits').filter(v => v.Party_ID === partyId).map(v => ({
     date: v.Date, time: v.Time, mr: v['MR Name'], products: v.Products, interest: v.Interest, assessment: v.Assessment,
-    samples: v.Samples, remarks: v.Remarks, order: v['Order Note'], nextDate: v['Next Date'], nextTime: v['Next Time'], kind: 'visit', met: met_(v), notMetReason: v['Not Met Reason'], rcpa: v.RCPA, discount: v['Discount %'], scheme: v.Scheme, orderValue: v['Order Value']
+    samples: v.Samples, remarks: v.Remarks, order: v['Order Note'], nextDate: v['Next Date'], nextTime: v['Next Time'], kind: 'visit', met: met_(v), notMetReason: v['Not Met Reason'], rcpa: v.RCPA, discount: v['Discount %'], scheme: v.Scheme, orderValue: v['Order Value'], dist: v['Distance m'], cstock: v['Chemist Stock']
   }));
   const calls = rows_('Calls').filter(c => c.Party_ID === partyId).map(c => ({
     date: c.Date, time: c.Time, mr: c['MR Name'], via: c.Via, outcome: c.Outcome, remarks: c.Notes, kind: 'call'
@@ -360,7 +435,10 @@ function saveVisit(key, v) {
     const orderValue = money_(orders.reduce((s, o) => s + o.value, 0));
     const rcpa = met ? (v.rcpa || []).map(r => ({ doctor: clean_(r.doctor, 80), product: clean_(r.product, 60), qty: Math.max(0, Math.min(9999, Math.round(Number(r.qty) || 0))) })).filter(r => r.doctor && r.product) : [];
     if (!met) samples.length = 0;
+    const cstock = met && p.Type !== 'Doctor' ? (v.cstock || []).map(c => ({ product: clean_(c.product, 60), qty: Math.max(0, Math.min(99999, Math.round(Number(c.qty) || 0))) })).filter(c => c.product) : [];
+    const dist = lat && p.Lat && p.Lng ? distM_(Number(p.Lat), Number(p.Lng), Number(lat), Number(lng)) : '';
     append_('Visits', {
+      'Distance m': dist === '' ? '' : String(dist), 'Chemist Stock': cstock.map(c => c.product + ' ' + c.qty).join(', '),
       'Discount %': disc ? String(disc) : '', Scheme: scheme, 'Order Value': orderValue ? String(orderValue) : '',
       Met: met ? 'Yes' : 'No', 'Not Met Reason': met ? '' : clean_(v.notMetReason, 60),
       RCPA: rcpa.map(r => r.doctor + ' - ' + r.product + (r.qty ? ' (' + r.qty + ')' : '')).join(', '),
@@ -374,10 +452,11 @@ function saveVisit(key, v) {
       Date: date, MR_ID: u.ID, 'MR Name': u.Name, Party_ID: p.ID, 'Party Name': p.Name, Type: p.Type, Product: s.product, Qty: s.qty, Visit_ID: vid
     }));
     orders.forEach(o => append_('Orders', { Date: date, MR_ID: u.ID, 'MR Name': u.Name, Party_ID: p.ID, 'Party Name': p.Name, Type: p.Type, Product: o.product, Qty: o.qty, Visit_ID: vid, Rate: o.rate || '', 'Discount %': disc || '', Value: o.value || '' }));
+    cstock.forEach(c => append_('ChemStock', { Date: date, MR_ID: u.ID, 'MR Name': u.Name, Party_ID: p.ID, 'Party Name': p.Name, Type: p.Type, Product: c.product, Qty: c.qty, Visit_ID: vid }));
     rcpa.forEach(r => append_('RCPA', { Date: date, MR_ID: u.ID, 'MR Name': u.Name, Chemist: p.Name, Doctor: r.doctor, Product: r.product, Qty: r.qty, Visit_ID: vid }));
     if (orders.length) updateRow_('Visits', sh_('Visits').getLastRow(), { 'Order Note': [clean_(v.order, 200)].concat(orders.map(o => o.product + ' x' + o.qty)).filter(Boolean).join(', ') });
     if (!p.Lat && lat) updateRow_('Parties', p._row, { Lat: lat, Lng: lng });
-    return { id: vid, date: date, time: time, orderValue: orderValue };
+    return { id: vid, date: date, time: time, orderValue: orderValue, dist: dist, firstLoc: !!lat && !p.Lat };
   });
 }
 
@@ -465,7 +544,9 @@ function managerData(key, date) {
   const calls = rows_('Calls').filter(c => c.Date === date);
   const samplesAll = rows_('Samples');
   const samples = samplesAll.filter(s => s.Date === date);
+  const issues = rows_('StockIssue');
   const plan = rows_('Plan').filter(r => r.Date === date);
+  if (PropertiesService.getScriptProperties().getProperty('PRICE_LIST') !== PRICE_LIST_VERSION) withLock_(loadPriceList_);
   const missedAll = missedVisits_(date);
   const team = mrs.filter(m => String(m.Active).toLowerCase() === 'yes').map(m => {
     const mAll = visits.filter(v => v.MR_ID === m.ID).sort((a, b) => a.Time.localeCompare(b.Time));
@@ -488,24 +569,36 @@ function managerData(key, date) {
       target: { doctors: Number(m['Target Doctors']) || DEFAULT_TARGET.doctors, chemists: Number(m['Target Chemists']) || DEFAULT_TARGET.chemists },
       coverage: { pct: covTot ? Math.round(100 * covDone / covTot) : null, A: cov.A, B: cov.B, C: cov.C, monthVisits: monthVisits.filter(v => v.MR_ID === m.ID).length },
       tour: tour.map(t => ({ date: t.Date, area: t.Area, status: t.Status, names: monthSlots.filter(x => x.MR_ID === m.ID && x.Date === t.Date).sort((a, b) => a.Time.localeCompare(b.Time)).map(x => x.Time + ' ' + x['Party Name']) })), tourStatus: tour.length ? (tour.every(t => t.Status === 'Approved') ? 'Approved' : 'Pending') : '',
-      stock: stockFor_(m.ID),
+      stock: stockFor_(m.ID, issues, samplesAll),
+      route: (() => { const pts = [ll_(at && at['Start Map'])].concat(mAll.map(v => v.Lat ? v.Lat + ',' + v.Lng : '')).concat([ll_(at && at['End Map'])]).filter(Boolean);
+        return pts.length >= 2 ? 'https://www.google.com/maps/dir/' + pts.slice(0, 25).join('/') : (pts.length ? 'https://maps.google.com/?q=' + pts[0] : ''); })(),
+      noGps: mAll.filter(v => !v.Lat).length, far: mAll.filter(v => num_(v['Distance m']) > 1000).length,
       visits: mv.length, doctors: mv.filter(v => v.Type === 'Doctor').length, chemists: mv.filter(v => v.Type === 'Chemist').length, stockists: mv.filter(v => v.Type === 'Stockist').length,
       calls: mc.length, connected: mc.filter(c => /baat hui|call hui/i.test(c.Outcome)).length,
       callList: mc.sort((a, b) => a.Time.localeCompare(b.Time)).map(c => ({ time: c.Time, party: c['Party Name'], via: c.Via, outcome: c.Outcome, notes: c.Notes })),
       samples: ms.reduce((s, r) => s + (Number(r.Qty) || 0), 0),
       first: mv.length ? mv[0].Time : '', last: mv.length ? mv[mv.length - 1].Time : '',
       missed: missedAll.filter(x => x.mrId === m.ID),
-      list: mAll.map(v => ({ discount: v['Discount %'], scheme: v.Scheme, orderValue: v['Order Value'], met: met_(v), reason: v['Not Met Reason'], order: v['Order Note'], rcpa: v.RCPA, time: v.Time, party: v['Party Name'], type: v.Type, area: v.Area, interest: v.Interest, samples: v.Samples, remarks: v.Remarks, map: v['Map Link'] }))
+      list: mAll.map(v => ({ discount: v['Discount %'], scheme: v.Scheme, orderValue: v['Order Value'], met: met_(v), reason: v['Not Met Reason'], order: v['Order Note'], rcpa: v.RCPA, time: v.Time, party: v['Party Name'], type: v.Type, area: v.Area, interest: v.Interest, samples: v.Samples, remarks: v.Remarks, map: v['Map Link'], dist: v['Distance m'], gps: !!v.Lat, cstock: v['Chemist Stock'] }))
     };
   });
   const sumBy = list => { const o = {}; list.forEach(s => o[s.Product] = (o[s.Product] || 0) + (Number(s.Qty) || 0)); return o; };
+  const chem = {}; const from60 = addDays_(date, -60);
+  rows_('ChemStock').forEach(r => { if (r.Date < from60 || r.Date > date) return; const k = r.Party_ID + '|' + r.Product; if (!chem[k] || chem[k].Date <= r.Date) chem[k] = r; });
+  const prodRows = rows_('Products');
   return {
+    myStock: stockFor_(u.ID, issues, samplesAll), meId: u.ID,
+    stockLog: issues.slice(-60).reverse().map(r => ({ date: r.Date, time: r.Time, to: r['MR Name'], toId: r.MR_ID, from: r.From === 'Company' ? 'Company' : r.From ? ((mrs.find(m => m.ID === r.From) || {}).Name || 'Manager') : 'Manager', product: r.Product, qty: r.Qty, note: r.Note })),
+    chemStock: Object.keys(chem).map(k => chem[k]).sort((a, b) => (num_(a.Qty) - num_(b.Qty)) || a['Party Name'].localeCompare(b['Party Name'])).slice(0, 300)
+      .map(r => ({ date: r.Date, party: r['Party Name'], type: r.Type, mr: r['MR Name'], product: r.Product, qty: num_(r.Qty) })),
+    discountLog: visitsAll.filter(v => v.Date.slice(0, 7) === month && v.Date <= date && (num_(v['Discount %']) || v.Scheme)).reverse()
+      .map(v => ({ date: v.Date, mr: v['MR Name'], party: v['Party Name'], partyId: v.Party_ID, type: v.Type, area: v.Area, discount: v['Discount %'], scheme: v.Scheme, value: v['Order Value'], order: v['Order Note'] })),
     date: date, team: team,
     samplesDay: sumBy(samples),
     samplesMonth: sumBy(samplesAll.filter(s => s.Date.slice(0, 7) === month)),
     sampleLog: samples.map(s => ({ mr: s['MR Name'], party: s['Party Name'], product: s.Product, qty: s.Qty })),
     mrs: mrs.filter(m => m.Active !== 'Removed').map(m => ({ id: m.ID, name: m.Name, phone: m.Phone, role: m.Role, active: String(m.Active).toLowerCase() === 'yes', link: appUrl_() + '?k=' + m.Key })),
-    products: rows_('Products').map(p => ({ name: p.Product, active: String(p.Active).toLowerCase() !== 'no', pack: p.Pack, mrp: p.MRP, ptr: p.PTR, pts: p.PTS })),
+    products: prodRows.map(p => ({ name: p.Product, active: active_(p), pack: p.Pack, mrp: p.MRP, ptr: p.PTR, pts: p.PTS, ind: p.Indication, box: p['Box Qty'], scheme: p.Scheme, gift: isGift_(p) })),
     ordersValueMonth: money_(ordersMonth.reduce((s, r) => s + num_(r.Value), 0)),
     sheetUrl: SpreadsheetApp.getActive().getUrl(), month: month,
     ordersMonth: (() => { const o = {}; ordersMonth.forEach(r => o[r.Product] = (o[r.Product] || 0) + (Number(r.Qty) || 0)); return o; })(),
@@ -733,7 +826,9 @@ function setRate(key, product, r) {
     const ex = rows_('Products').find(p => p.Product === product);
     if (!ex) throw new Error('Product nahi mila.');
     const f = v => { const n = num_(v); return n ? String(money_(n)) : ''; };
-    updateRow_('Products', ex._row, { Pack: clean_(r.pack, 30), MRP: f(r.mrp), PTR: f(r.ptr), PTS: f(r.pts) });
+    const o = { Pack: clean_(r.pack, 30), MRP: f(r.mrp), PTR: f(r.ptr), PTS: f(r.pts) };
+    if (r.scheme !== undefined) o.Scheme = clean_(r.scheme, 40);
+    updateRow_('Products', ex._row, o);
     return true;
   });
 }
@@ -859,14 +954,19 @@ function approveTour(key, mrId, month) {
     return true;
   });
 }
+/** Manager stock entry. To self = stock received from company. To an MR = handed over from the manager's own stock.
+ *  A minus qty corrects a wrong entry (or an MR giving samples back). */
 function issueStock(key, x) {
   const u = auth_(key); needManager_(u);
-  const qty = Math.round(Number(x.qty) || 0);
+  const qty = Math.max(-99999, Math.min(99999, Math.round(Number(x.qty) || 0)));
   if (!qty) throw new Error('Kitne sample, ye likhiye.');
+  const product = clean_(x.product, 60);
+  if (!product) throw new Error('Product chuniye.');
   return withLock_(() => {
+    if (!rows_('Products').some(p => p.Product === product)) throw new Error('Ye product list mein nahi hai: ' + product);
     const m = rows_('MRs').find(r => r.ID === x.mrId);
     if (!m) throw new Error('MR nahi mila.');
-    append_('StockIssue', { Date: today_(), MR_ID: m.ID, 'MR Name': m.Name, Product: clean_(x.product, 60), Qty: qty, Note: clean_(x.note, 100) });
+    append_('StockIssue', { Date: today_(), Time: time_(), MR_ID: m.ID, 'MR Name': m.Name, Product: product, Qty: qty, Note: clean_(x.note, 100), From: m.ID === u.ID ? 'Company' : u.ID, By: u.Name });
     return true;
   });
 }
@@ -952,15 +1052,42 @@ function resetMRLink(key, id) {
   });
 }
 
-function saveProduct(key, name, active) {
+function saveProduct(key, name, active, kind) {
   const u = auth_(key);
-  if (active === false) needManager_(u);
+  if (active === false || kind === 'Gift') needManager_(u);
   name = clean_(name, 60);
   if (!name) throw new Error('Product ka naam likhiye.');
   return withLock_(() => {
     const ex = rows_('Products').find(p => p.Product.toLowerCase() === name.toLowerCase());
     if (ex) updateRow_('Products', ex._row, { Active: active === false ? 'No' : 'Yes' });
-    else append_('Products', { Product: name, Active: 'Yes' });
+    else append_('Products', { Product: name, Active: 'Yes', Kind: kind === 'Gift' ? 'Gift' : 'Product' });
     return true;
   });
+}
+
+// ---------- company price list (PRICE_LIST at the top) ----------
+/** Puts every product of the company price list into the Products tab (adds new, updates rates of old ones),
+ *  turns off the old demo names, and adds the default gifts. Runs once by itself; manager can run it again. */
+function loadPriceList_() {
+  const s = sh_('Products'), h = SHEETS.Products;
+  const cur = rows_('Products');
+  const byName = {}; cur.forEach(r => byName[r.Product.toLowerCase()] = r);
+  const listed = {};
+  PRICE_LIST.forEach(x => {
+    listed[x[0].toLowerCase()] = 1;
+    const rec = { Product: x[0], Active: 'Yes', Pack: x[1], Indication: x[2], 'Box Qty': x[3], MRP: String(x[4]), PTR: String(x[5]), Scheme: x[6], Kind: 'Product' };
+    const ex = byName[x[0].toLowerCase()];
+    if (ex) Object.assign(ex, rec, { PTS: ex.PTS, Active: ex.Active === 'No' ? 'No' : 'Yes' }); else { rec.PTS = ''; cur.push(rec); }
+  });
+  cur.forEach(r => { if (START_PRODUCTS.indexOf(r.Product) >= 0 && !listed[r.Product.toLowerCase()]) r.Active = 'No'; if (!r.Kind) r.Kind = 'Product'; });
+  if (!cur.some(isGift_)) START_GIFTS.forEach(g => cur.push({ Product: g, Active: 'Yes', Kind: 'Gift' }));
+  const vals = cur.map(r => h.map(k => r[k] === undefined || r[k] === null ? '' : String(r[k])));
+  if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, h.length).clearContent();
+  if (vals.length) s.getRange(2, 1, vals.length, h.length).setNumberFormat('@').setValues(vals);
+  PropertiesService.getScriptProperties().setProperty('PRICE_LIST', PRICE_LIST_VERSION);
+  return vals.length;
+}
+function loadPriceList(key) {
+  const u = auth_(key); needManager_(u);
+  return withLock_(loadPriceList_);
 }

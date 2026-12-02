@@ -281,6 +281,11 @@ var A = null;              // add form state
 var M = {tab:'team', date:'', data:null, open:{}}; // manager
 var L = {q:'', type:'', mode:'area'};
 var T = {month:'', rows:null}; // tour plan
+var PQ = {};               // search text of product lists (by list)
+var ASSET = 'https://mamosures-cpu.github.io/mr-app/assets/';
+var CATALOGUE = {pdf:'Shashvi-Catalogue-2026.pdf', pages:8, title:'Shashvi Remedies Product Catalogue 2026'};
+var PRICE_PDF = 'Shashvi-Price-List-2026.pdf';
+var UPI = {id:'bobnpqrop34213@barodampay', name:'Shashvi Remedies Private Limited', img:'payment-qr.jpg'};
 
 function store(k, v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
 function $(s){ return document.querySelector(s); }
@@ -322,6 +327,24 @@ var SLOT = {done:['done','✅ मिल लिए'],notmet:['late','❌ नह�
 var WEEK = ['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'];
 function slotPill(st){ var x=SLOT[st]||SLOT.pending; return '<span class="pill '+x[0]+'">'+x[1]+'</span>'; }
 function bar(n, of){ var p=of?Math.min(100,Math.round(100*n/of)):0; return '<div class="bar"><i class="'+(of&&n>=of?'ok':'')+'" style="width:'+p+'%"></i></div>'; }
+// ---------- product search (any long product list) ----------
+function psearch(g, ph){ return '<input class="in psearch" type="search" data-g="'+g+'" placeholder="🔍 '+(ph||'प्रोडक्ट खोजें / Search product')+'" value="'+esc(PQ[g]||'')+'" autocomplete="off" style="margin-bottom:8px">'; }
+function pkey(name){ var r=(D.rateCard||[]).filter(function(x){ return x.product===name; })[0]; return esc(String(name+' '+(r&&r.ind||'')).toLowerCase()); }
+function applySearch(){ document.querySelectorAll('.psearch').forEach(function(inp){ var g=inp.dataset.g, q=String(PQ[g]||'').trim().toLowerCase(), any=false;
+  document.querySelectorAll('[data-g="'+g+'"][data-n]').forEach(function(el){ var keep=el.getAttribute('aria-pressed')==='true'||el.dataset.keep==='1'||!!(el.querySelector('input.oq,input.cs')&&el.querySelector('input.oq,input.cs').value!==''); var ok=!q||keep||q.split(/\s+/).every(function(w){ return el.dataset.n.indexOf(w)>=0; }); el.hidden=!ok; if(ok) any=true; });
+  var none=document.querySelector('[data-none="'+g+'"]'); if(none) none.hidden=any; }); }
+/** Files (catalogue PDF, price list PDF, QR photo) are fetched once, so the WhatsApp button can share the real file
+ *  from the phone's share sheet. Where that is not possible the button simply opens WhatsApp with the link. */
+var SHARE = {}, SHARE_NAMES = {};
+SHARE_NAMES[CATALOGUE.pdf]='Shashvi-Catalogue-2026.pdf'; SHARE_NAMES[PRICE_PDF]='Shashvi-Price-List-2026.pdf'; SHARE_NAMES[UPI.img]='Shashvi-Payment-QR.jpg';
+function prefetchShare(){ if(!(navigator.canShare && window.fetch && window.File)) return;
+  Object.keys(SHARE_NAMES).forEach(function(f){ if(SHARE[f]) return; SHARE[f]='…';
+    fetch(ASSET+f).then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){ var x=new File([b], SHARE_NAMES[f], {type:/\.pdf$/.test(f)?'application/pdf':'image/jpeg'}); SHARE[f]=navigator.canShare({files:[x]})?x:'no'; }).catch(function(){ delete SHARE[f]; }); }); }
+/** A WhatsApp button that sends a file: kind = catalogue | pricelist | qr. */
+function shareBtn(kind, p, label, cls){ var f={catalogue:CATALOGUE.pdf, pricelist:PRICE_PDF, qr:UPI.img}[kind]; p=p||{name:'',type:''};
+  return '<a class="'+(cls||'btn wa full')+'" target="_blank" rel="noopener" data-act="share" data-f="'+esc(f)+'" data-k="'+kind+'"'+(p.id?' data-id="'+esc(p.id)+'"':'')+' href="'+esc(waUrl(p.phone||'',msg(kind,p,{})))+'">'+label+'</a>'; }
+function distTag(v){ if(!v.gps && v.gps!==undefined) return '<span class="pill late">❓ GPS नहीं</span>'; if(v.dist===''||v.dist==null) return v.gps?'<span class="pill cat">📍 पहली लोकेशन</span>':''; var m=+v.dist;
+  return m<=300?'<span class="pill done">✅ पास में ('+m+' m)</span>':m<=1000?'<span class="pill cat">⚠️ '+m+' m दूर</span>':'<span class="pill late">🔴 '+(m/1000).toFixed(1)+' km दूर</span>'; }
 function drName(p){ return p.type==='Doctor'&&!/^dr/i.test(p.name)?'Dr. '+p.name:p.name; }
 
 // ---------- screens ----------
@@ -331,9 +354,9 @@ function go(screen, arg){ nav.push({s:screen, a:arg}); render(); window.scrollTo
 function back(){ if(cur().s==='plan') T.rows=null; nav.pop(); if(!nav.length) nav=[{s:'home'}]; render(); window.scrollTo(0,0); }
 function home(){ nav=[{s:'home'}]; render(); window.scrollTo(0,0); }
 function cur(){ return nav[nav.length-1] || {s:'home'}; }
-function render(){ if(!D) return; var c=cur(); var f={home:sHome,list:sList,party:sParty,visit:sVisit,add:sAdd,report:sReport,done:sDone,manager:sManager,calls:sCalls,areas:sAreas,area:sArea,plan:sPlan,tour:sTour,stock:sStock,import:sImport,library:sLibrary,summary:sSummary}[c.s]||sHome; $('#app').innerHTML=f(c.a)+bottomNav(c); after(c); }
+function render(){ if(!D) return; var c=cur(); var f={home:sHome,list:sList,party:sParty,visit:sVisit,add:sAdd,report:sReport,done:sDone,manager:sManager,calls:sCalls,areas:sAreas,area:sArea,plan:sPlan,tour:sTour,stock:sStock,import:sImport,library:sLibrary,summary:sSummary,catalogue:sCatalogue,qr:sQR,ratecard:sRateCard}[c.s]||sHome; $('#app').innerHTML=f(c.a)+bottomNav(c); applySearch(); after(c); }
 function bottomNav(c){
-  var at={home:'home',done:'home',plan:'home',import:'add',library:'home',summary:'home',tour:'home',stock:'home',list:'list',areas:'list',area:'list',party:'list',visit:'list',add:'add',calls:'calls',manager:'team',report:'report'}[c.s]||'home';
+  var at={home:'home',done:'home',plan:'home',import:'add',library:'home',catalogue:'home',qr:'home',ratecard:'home',summary:'home',tour:'home',stock:'home',list:'list',areas:'list',area:'list',party:'list',visit:'list',add:'add',calls:'calls',manager:'team',report:'report'}[c.s]||'home';
   var f=followups().length;
   var tabs=[['home','🏠','होम','Home'],['list','📋','लिस्ट','List'],['add','➕','जोड़ें','Add'],['calls','📞','कॉल','Call']];
   tabs.push(D.user.role==='Manager'?['team','👥','टीम','Team']:['report','📤','रिपोर्ट','Report']);
@@ -401,7 +424,7 @@ function sCalls(){
       +'<button class="cbtn call" data-act="callpick" data-id="'+esc(p.id)+'" aria-label="Call">📞</button></div>'; });
   return h+'</div>';
 }
-function after(c){ if(c.s==='report' && c.a===undefined){ call('dayReport').then(function(t){ c.a=t; render(); }); } if(c.s==='party' && !c.files){ c.files=false; run('partyFiles', c.a).then(function(f){ c.files=f; if(cur()===c) render(); }).catch(function(){ c.files=[]; }); } if(c.s==='party' && !c.hist){ run('partyHistory', c.a).then(function(h){ c.hist=h; if(cur()===c) render(); }).catch(function(){}); } if(c.s==='manager' && !M.data){ loadMgr(); } if(c.s==='summary' && (!SM.data || SM.data.month!==SM.month)){ if(D.user.role==='Manager' && !M.data){ run('managerData', D.today).then(function(d){ M.data=d; M.date=d.date; if(cur()===c) render(); }).catch(function(){}); } loadSummary().catch(fail); } if(c.s==='plan' && (!P.data || P.data.date!==planDate())){ loadPlan().catch(fail); } if(c.s==='tour' && T.rows===null){ T.rows=false; run('tourPlan', T.month).then(function(r){ T.rows=r; if(cur()===c) render(); }).catch(fail); } }
+function after(c){ if(['library','catalogue','qr','ratecard'].indexOf(c.s)>=0) prefetchShare(); if(c.s==='report' && c.a===undefined){ call('dayReport').then(function(t){ c.a=t; render(); }); } if(c.s==='party' && !c.files){ c.files=false; run('partyFiles', c.a).then(function(f){ c.files=f; if(cur()===c) render(); }).catch(function(){ c.files=[]; }); } if(c.s==='party' && !c.hist){ run('partyHistory', c.a).then(function(h){ c.hist=h; if(cur()===c) render(); }).catch(function(){}); } if(c.s==='manager' && !M.data){ loadMgr(); } if(c.s==='summary' && (!SM.data || SM.data.month!==SM.month)){ if(D.user.role==='Manager' && !M.data){ run('managerData', D.today).then(function(d){ M.data=d; M.date=d.date; if(cur()===c) render(); }).catch(function(){}); } loadSummary().catch(fail); } if(c.s==='plan' && (!P.data || P.data.date!==planDate())){ loadPlan().catch(fail); } if(c.s==='tour' && T.rows===null){ T.rows=false; run('tourPlan', T.month).then(function(r){ T.rows=r; if(cur()===c) render(); }).catch(fail); } }
 
 // follow-up list = everyone to meet today: follow-up date, fixed visit day/date, or a planned / fixed visit missed earlier (carries over until met)
 function followups(){ return D.parties.filter(function(p){ return !p.visitedToday && ((p.nextDate && p.nextDate<=D.today) || p.carry || p.dayToday); }); }
@@ -457,7 +480,7 @@ function sHome(){
   h+='<button class="tile" data-act="tour"><span class="em">📅</span><b>महीने का टूर प्लान</b><small>Tour plan'+(tpS?' · '+tpS:'')+'</small></button>';
   var low=(D.stock||[]).filter(function(s){ return s.balance<=5; }).length;
   h+='<button class="tile" data-act="stock"><span class="em">🎒</span><b>मेरा सैंपल स्टॉक</b><small>My samples</small>'+(low?'<span class="badge">'+low+'</span>':'')+'</button>';
-  h+='<button class="tile" data-act="library"><span class="em">📚</span><b>कैटलॉग / रेट कार्ड</b><small>Brochure · Rate card</small></button>';
+  h+='<button class="tile" data-act="library"><span class="em">📚</span><b>कैटलॉग / रेट / QR</b><small>Catalogue · Price · Pay</small></button>';
   h+='<button class="tile" data-act="summary"><span class="em">📊</span><b>महीने की रिपोर्ट</b><small>Monthly summary</small></button>';
   h+='</div>'+bdayCard();
   if(u.role==='Manager') h+='<div class="lbl" style="margin-top:4px">👔 मैनेजर / Manager</div><div class="tiles"><button class="tile" data-act="tab" data-t="team" style="background:var(--ink);color:#fff;border-color:var(--ink)"><span class="em">👥</span><b>टीम का हिसाब</b><small style="color:#fff;opacity:.8">Team report</small></button><button class="tile" data-act="addmr-go" style="background:var(--ink);color:#fff;border-color:var(--ink)"><span class="em">🧑‍💼</span><b>MR जोड़ें / नाम बदलें / हटाएं</b><small style="color:#fff;opacity:.8">Manage team</small></button></div>';
@@ -589,23 +612,45 @@ function sImport(){
 function rs(v){ return v?'₹'+v:'–'; }
 function rateLines(type){ return (D.rateCard||[]).filter(function(r){ return r.mrp||r.ptr||r.pts; }).map(function(r){
   var parts=['MRP '+rs(r.mrp)]; if(type!=='Doctor'&&type!=='Stockist'&&r.ptr) parts.push('PTR '+rs(r.ptr)); if((type==='Stockist'||!type)&&r.pts) parts.push('PTS '+rs(r.pts)); if(!type&&r.ptr&&parts.length<3) parts.splice(1,0,'PTR '+rs(r.ptr));
-  return '• '+r.product+(r.pack?' ('+r.pack+')':'')+' – '+parts.join(' | '); }).join('\n'); }
+  if(r.scheme && type!=='Doctor') parts.push('Scheme '+r.scheme);
+  return '• '+r.product+(r.pack&&r.product.indexOf(r.pack)<0?' ('+r.pack+')':'')+' – '+parts.join(' | '); }).join('\n'); }
 var LIBUP = {title:'', product:''};
+function sCatalogue(){
+  var h=top('📖 कैटलॉग 2026','Shashvi Remedies',true)+'<div class="stack">';
+  h+='<div class="two">'+shareBtn('catalogue',null,'💬 WhatsApp पर भेजें','btn wa')+'<a class="btn" target="_blank" rel="noopener" href="'+ASSET+CATALOGUE.pdf+'">📄 PDF खोलें</a></div>';
+  for(var i=1;i<=CATALOGUE.pages;i++) h+='<img src="'+ASSET+'catalogue-'+i+'.jpg" alt="Catalogue page '+i+'" loading="lazy" style="width:100%;max-width:520px;margin:0 auto;display:block;border-radius:10px;border:1px solid var(--line);background:#fff">';
+  return h+langChips()+'</div>';
+}
+function sQR(){
+  var h=top('💳 पेमेंट QR','Scan & Pay · UPI',true)+'<div class="stack">';
+  h+='<div class="card" style="text-align:center"><img src="'+ASSET+UPI.img+'" alt="Payment QR code" style="width:100%;max-width:360px;border-radius:10px"><p style="margin:10px 0 2px"><b>'+esc(UPI.name)+'</b></p><p class="muted" style="margin:0;word-break:break-all">UPI ID: <b>'+esc(UPI.id)+'</b></p></div>';
+  h+='<div class="hint">📱 केमिस्ट / स्टॉकिस्ट को ये स्क्रीन दिखाएं, वो अपने UPI ऐप (PhonePe, GPay, Paytm) से स्कैन करके पेमेंट कर देंगे। या नीचे से WhatsApp पर भेजें।</div>';
+  h+=shareBtn('qr',null,'💬 QR WhatsApp पर भेजें');
+  h+='<button class="btn full" data-act="copy" data-text="'+esc(UPI.id)+'">📋 UPI ID कॉपी करें</button>';
+  return h+langChips()+'</div>';
+}
+function sRateCard(){
+  var rc=D.rateCard||[], pts=rc.some(function(r){ return r.pts; });
+  var h=top('💰 रेट कार्ड 2026','MRP में GST शामिल',true)+'<div class="stack">';
+  h+='<div class="two">'+shareBtn('pricelist',null,'📄 PDF भेजें','btn wa')+'<a class="btn wa" target="_blank" rel="noopener" href="'+esc(waUrl('',msg('rate',{name:'',type:'Chemist'},{})))+'">💬 टेक्स्ट भेजें</a></div>';
+  h+=psearch('rc','प्रोडक्ट या बीमारी खोजें (जैसे: liver, acidity)');
+  h+='<div class="card" style="padding:8px"><table><thead><tr><th>Product</th><th style="text-align:right">MRP</th><th style="text-align:right">PTR</th>'+(pts?'<th style="text-align:right">PTS</th>':'')+'<th style="text-align:right">स्कीम</th></tr></thead><tbody>'
+    +rc.map(function(r){ return '<tr data-g="rc" data-n="'+esc((r.product+' '+(r.ind||'')).toLowerCase())+'"><td><b>'+esc(r.product)+'</b><br><small class="muted">'+esc([r.pack&&r.product.indexOf(r.pack)<0?r.pack:'',r.ind,r.box&&r.box!=='NA'?'Box '+r.box:''].filter(Boolean).join(' · '))+'</small></td><td class="n">'+esc(rs(r.mrp))+'</td><td class="n">'+esc(rs(r.ptr))+'</td>'+(pts?'<td class="n">'+esc(rs(r.pts))+'</td>':'')+'<td class="n">'+esc(r.scheme||'–')+'</td></tr>'; }).join('')+'</tbody></table><p class="muted" data-none="rc" hidden style="margin:8px">Ye product nahi mila</p></div>';
+  h+='<p class="muted" style="font-size:.8rem;margin:0">PTR = केमिस्ट का रेट। '+(D.user.role==='Manager'?'रेट बदलने के लिए: Manager > 💊 प्रोडक्ट':'')+'</p>';
+  return h+langChips()+'</div>';
+}
 function sLibrary(){
   var mgr=D.user.role==='Manager', lib=D.library||[], rc=D.rateCard||[];
-  var h=top('📚 कैटलॉग और रेट कार्ड','Catalogue · Brochure · Rate card',true)+'<div class="stack">';
+  var h=top('📚 कैटलॉग · रेट कार्ड · QR','Catalogue · Price list · Payment QR',true)+'<div class="stack">';
+  h+='<div class="card stack" style="padding-top:14px"><div style="display:flex;gap:12px;align-items:center"><img src="'+ASSET+'catalogue-1.jpg" alt="" style="width:54px;height:150px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" loading="lazy"><div><h3 style="margin:0">📖 कंपनी कैटलॉग 2026</h3><p class="muted" style="margin:4px 0 0;font-size:.86rem">सारे प्रोडक्ट, इंडिकेशन और साइज़ ('+CATALOGUE.pages+' पेज)</p></div></div><div class="two"><button class="btn" data-act="catalogue">👀 खोलें</button>'+shareBtn('catalogue',null,'💬 WhatsApp पर भेजें','btn wa')+'</div></div>';
+  h+='<div class="card stack" style="padding-top:14px"><h3 style="margin:0">💰 रेट कार्ड / प्राइस लिस्ट</h3><p class="muted" style="margin:0;font-size:.86rem">'+rc.length+' प्रोडक्ट · MRP, PTR, स्कीम · प्रोडक्ट खोजें</p><div class="two"><button class="btn" data-act="ratecard">👀 देखें / खोजें</button>'+shareBtn('pricelist',null,'📄 PDF भेजें','btn wa')+'</div><a class="btn wa" target="_blank" rel="noopener" href="'+esc(waUrl('',msg('rate',{name:'',type:'Chemist'},{})))+'">💬 रेट लिस्ट टेक्स्ट में भेजें</a></div>';
+  h+='<div class="card stack" style="padding-top:14px"><div style="display:flex;gap:12px;align-items:center"><img src="'+ASSET+UPI.img+'" alt="" style="width:64px;height:104px;object-fit:cover;border-radius:6px;border:1px solid var(--line)" loading="lazy"><div><h3 style="margin:0">💳 पेमेंट QR / UPI</h3><p class="muted" style="margin:4px 0 0;font-size:.86rem;word-break:break-all">'+esc(UPI.id)+'</p></div></div><div class="two"><button class="btn" data-act="qr">👀 QR दिखाएं</button>'+shareBtn('qr',null,'💬 WhatsApp पर भेजें','btn wa')+'</div></div>';
   if(mgr) h+='<div class="card stack" style="padding-top:14px;border:2px solid var(--pri)"><h3 style="margin:0">⬆️ कैटलॉग / ब्रोशर अपलोड करें</h3><div class="field"><label for="lb_title">नाम / Title</label><input class="in" id="lb_title" value="'+esc(LIBUP.title)+'" placeholder="Jaise: Product Catalogue 2026"></div>'
     +'<div class="field"><label for="lb_prod">Product (optional)</label><select class="in" id="lb_prod"><option value="">सभी प्रोडक्ट / General</option>'+D.products.map(function(p){ return '<option'+(LIBUP.product===p?' selected':'')+'>'+esc(p)+'</option>'; }).join('')+'</select></div>'
     +'<label class="btn pri full" style="cursor:pointer">📄 PDF / 🖼️ JPG चुनें और अपलोड करें<input type="file" id="libIn" accept="image/*,application/pdf" hidden></label></div>';
   h+='<div class="card"><h3>📚 कैटलॉग / ब्रोशर ('+lib.length+')</h3>'+(lib.length?'<div class="vlist">'+lib.map(function(f){ var m=msg('brochure',{name:'',type:''},{title:f.title,link:f.link});
       return '<div class="v"><span style="font-size:1.5rem">'+(f.type==='PDF'?'📄':'🖼️')+'</span><div class="g"><a href="'+esc(f.link)+'" target="_blank" rel="noopener"><b>'+esc(f.title)+'</b></a><br><span class="muted">'+esc((f.product||'General')+' · '+fdate(f.date))+'</span></div><a class="btn sm" href="'+esc(f.link)+'" target="_blank" rel="noopener">खोलें</a><a class="btn sm wa" href="'+esc(waUrl('',m))+'" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>'+(mgr?'<button class="btn sm" data-act="libdel" data-id="'+esc(f.id)+'" aria-label="Delete">🗑️</button>':'')+'</div>'; }).join('')+'</div>'
     :'<p class="muted" style="margin:0">'+(mgr?'Upar se PDF ya photo upload karein. Sab MR ko yahan dikhega aur woh doctor ko WhatsApp kar sakenge.':'Abhi koi catalogue nahi. Manager upload karenge to yahan dikhega.')+'</p>')+'</div>';
-  var hasRate=rc.some(function(r){ return r.mrp||r.ptr||r.pts; });
-  h+='<div class="card"><h3>💰 रेट कार्ड / Rate card</h3>'+(hasRate?'<div style="overflow-x:auto"><table><thead><tr><th>Product</th><th style="text-align:right">MRP</th><th style="text-align:right">PTR<br><small>केमिस्ट</small></th><th style="text-align:right">PTS<br><small>स्टॉकिस्ट</small></th></tr></thead><tbody>'
-      +rc.map(function(r){ return '<tr><td>'+esc(r.product)+(r.pack?'<br><small class="muted">'+esc(r.pack)+'</small>':'')+'</td><td class="n">'+esc(rs(r.mrp))+'</td><td class="n">'+esc(rs(r.ptr))+'</td><td class="n">'+esc(rs(r.pts))+'</td></tr>'; }).join('')+'</tbody></table></div>'
-      +'<a class="btn wa full" style="margin-top:10px" target="_blank" rel="noopener" href="'+esc(waUrl('',msg('rate',{name:'',type:''},{})))+'">💬 रेट कार्ड WhatsApp पर भेजें</a>'
-    :'<p class="muted" style="margin:0">'+(mgr?'Manager > 💊 प्रोडक्ट tab mein har product ka MRP / PTR / PTS bhariye.':'Abhi rate nahi bhare gaye. Manager bharenge to yahan dikhenge.')+'</p>')
-    +(mgr&&hasRate?'<p class="muted" style="margin:8px 0 0;font-size:.82rem">Rate badalne ke liye: Manager > 💊 प्रोडक्ट</p>':'')+'</div>';
   h+=langChips();
   return h+'</div>';
 }
@@ -753,7 +798,7 @@ function sParty(id){
     if(x.met===false) return '<div class="h" style="border-color:var(--red)"><div class="when">'+esc(niceDay(x.date)+' '+x.time+' · ❌ नहीं मिले · '+x.mr)+'</div><p><b>'+esc(x.notMetReason||'')+'</b>'+(x.remarks?' — '+esc(x.remarks):'')+'</p>'+(x.nextDate?'<p class="muted">🔔 Next: '+esc(fdate(x.nextDate)+' '+x.nextTime)+'</p>':'')+'</div>';
     return '<div class="h visit"><div class="when">'+esc(niceDay(x.date)+' '+x.time+' · ✅ Visit · '+x.mr)+'</div>'
       +(x.products?'<p>💊 '+esc(x.products)+'</p>':'')+(x.interest||x.assessment?'<p>'+esc([x.interest,x.assessment].filter(Boolean).join(' · '))+'</p>':'')
-      +(x.samples?'<p>🎁 '+esc(x.samples)+'</p>':'')+(x.order?'<p>🧾 '+esc(x.order)+'</p>':'')+(x.rcpa?'<p>📋 RCPA: '+esc(x.rcpa)+'</p>':'')+(x.discount||x.scheme||x.orderValue?'<p>🏷️ '+esc([x.discount?x.discount+'% discount':'',x.scheme?'Scheme '+x.scheme:'',x.orderValue?'Order ₹'+x.orderValue:''].filter(Boolean).join(' · '))+'</p>':'')+(x.remarks?'<p>📝 '+esc(x.remarks)+'</p>':'')
+      +(x.samples?'<p>🎁 '+esc(x.samples)+'</p>':'')+(x.order?'<p>🧾 '+esc(x.order)+'</p>':'')+(x.cstock?'<p>📦 दुकान में स्टॉक: '+esc(x.cstock)+'</p>':'')+(x.rcpa?'<p>📋 RCPA: '+esc(x.rcpa)+'</p>':'')+(x.discount||x.scheme||x.orderValue?'<p>🏷️ '+esc([x.discount?x.discount+'% discount':'',x.scheme?'Scheme '+x.scheme:'',x.orderValue?'Order ₹'+x.orderValue:''].filter(Boolean).join(' · '))+'</p>':'')+(x.remarks?'<p>📝 '+esc(x.remarks)+'</p>':'')
       +(x.nextDate?'<p class="muted">🔔 Next: '+esc(fdate(x.nextDate)+' '+x.nextTime)+'</p>':'')+'</div>'; }).join('')+'</div>')+'</div>';
   h+='<button class="btn red full" data-act="pdel" data-id="'+esc(p.id)+'">🗑️ ये '+esc(TYPE[p.type].hi)+' लिस्ट से हटाएं</button>';
   return h+'</div>';
@@ -761,25 +806,30 @@ function sParty(id){
 
 function sVisit(id){
   var p=party(id); if(!p) return top('—','',true);
-  if(!V || V.partyId!==id) V={partyId:id, met:true, reason:'', products:[], qty:{}, oqty:{}, rcpa:[], interest:'', assessment:'', remarks:'', order:'', nextDate:'', nextTime:'11:00'};
+  if(!V || V.partyId!==id){ PQ.vp=PQ.vo=PQ.vc=''; } if(!V || V.partyId!==id) V={partyId:id, met:true, reason:'', products:[], qty:{}, oqty:{}, cstock:{}, rcpa:[], interest:'', assessment:'', remarks:'', order:'', nextDate:'', nextTime:'11:00'};
   var stock={}; (D.stock||[]).forEach(function(s){ stock[s.product]=s.balance; });
   var h=top('✅ विज़िट / Visit', p.name, true)+'<div class="stack">';
   h+='<div class="card"><div class="lbl" style="margin-bottom:8px">🤝 क्या मुलाकात हुई? / Did you meet?</div><div class="met2"><button data-act="vmet" data-v="1" aria-pressed="'+V.met+'"><span class="em">✅</span>हाँ, मिले<small class="muted">Met</small></button><button class="no" data-act="vmet" data-v="0" aria-pressed="'+(!V.met)+'"><span class="em">❌</span>नहीं मिले<small class="muted">Not met</small></button></div>';
   if(!V.met) h+='<div class="lbl" style="margin:14px 0 8px">क्यों नहीं मिले? / Reason</div><div class="chips">'+NOTMET.map(function(r){ return '<button class="chip" data-act="vreason" data-v="'+esc(r[0])+'" aria-pressed="'+(V.reason===r[0])+'">'+r[1]+' '+r[2]+'</button>'; }).join('')+'</div>';
   h+='</div>';
   if(V.met){
-    h+='<div class="card"><div class="lbl" style="margin-bottom:8px">💊 कौन से प्रोडक्ट बताए? / Products</div><div class="chips">'+D.products.map(function(pr){ return '<button class="chip" data-act="vprod" data-p="'+esc(pr)+'" aria-pressed="'+(V.products.indexOf(pr)>=0)+'">'+esc(pr)+'</button>'; }).join('')+'<button class="chip" data-act="newprod">➕ नया</button></div></div>';
+    var plist=V.products.concat(D.products.filter(function(pr){ return V.products.indexOf(pr)<0; }));
+    h+='<div class="card"><div class="lbl" style="margin-bottom:8px">💊 कौन से प्रोडक्ट बताए? / Products'+(V.products.length?' <span class="pill done">'+V.products.length+' चुने</span>':'')+'</div>'+psearch('vp')+'<div class="chips" style="max-height:230px;overflow-y:auto">'+plist.map(function(pr){ return '<button class="chip" data-g="vp" data-n="'+pkey(pr)+'" data-act="vprod" data-p="'+esc(pr)+'" aria-pressed="'+(V.products.indexOf(pr)>=0)+'">'+esc(pr)+'</button>'; }).join('')+'<button class="chip" data-act="newprod">➕ नया</button></div><p class="muted" data-none="vp" hidden style="margin:6px 0 0">Ye product nahi mila</p></div>';
     h+='<div class="card"><div class="lbl" style="margin-bottom:8px">'+(p.type==='Doctor'?'👨‍⚕️ डॉक्टर का इंटरेस्ट / Interest':'🙂 इंटरेस्ट / Interest')+'</div><div class="mood">'+MOOD.map(function(m){ return '<button data-act="vmood" data-v="'+m[0]+'" aria-pressed="'+(V.interest===m[0])+'"><span class="em">'+m[1]+'</span>'+m[2]+'<small class="muted">'+m[0]+'</small></button>'; }).join('')+'</div>';
     if(p.type==='Doctor') h+='<div class="lbl" style="margin:14px 0 8px">📋 Assessment</div><div class="chips">'+ASSESS.map(function(a){ return '<button class="chip" data-act="vassess" data-v="'+esc(a[0])+'" aria-pressed="'+(V.assessment===a[0])+'">'+a[1]+' '+esc(a[0])+'</button>'; }).join('')+'</div>';
     h+='</div>';
-    h+='<div class="card"><div class="lbl" style="margin-bottom:6px">🎁 सैंपल दिए / Samples given</div>'+(V.products.length?V.products.map(function(pr){ var q=V.qty[pr]||0; var b=stock[pr]; return '<div class="qty"><span>'+esc(pr)+(b!==undefined?'<br><small style="color:'+(q>b?'var(--red)':'var(--muted)')+'">🎒 स्टॉक: '+b+(q>b?' — कम है!':'')+'</small>':'')+'</span><span class="n"><button data-act="q" data-p="'+esc(pr)+'" data-d="-1" aria-label="Kam">−</button><output>'+q+'</output><button data-act="q" data-p="'+esc(pr)+'" data-d="1" aria-label="Zyada">+</button></span></div>'; }).join(''):'<p class="muted" style="margin:0">Upar product chuniye, phir yahan sample ginti daaliye</p>')+'</div>';
+    var qrow=function(pr){ var q=V.qty[pr]||0; var b=stock[pr]; return '<div class="qty"><span>'+esc(pr)+(b!==undefined?'<br><small style="color:'+(q>b?'var(--red)':'var(--muted)')+'">🎒 स्टॉक: '+b+(q>b?' — कम है!':'')+'</small>':'')+'</span><span class="n"><button data-act="q" data-p="'+esc(pr)+'" data-d="-1" aria-label="Kam">−</button><output>'+q+'</output><button data-act="q" data-p="'+esc(pr)+'" data-d="1" aria-label="Zyada">+</button></span></div>'; };
+    h+='<div class="card"><div class="lbl" style="margin-bottom:6px">🎁 सैंपल दिए / Samples given</div>'+(V.products.length?V.products.map(qrow).join(''):'<p class="muted" style="margin:0">Upar product chuniye, phir yahan sample ginti daaliye</p>')
+      +((D.gifts||[]).length?'<div class="lbl" style="margin:12px 0 6px">🎀 गिफ्ट दिए / Gifts</div>'+D.gifts.map(qrow).join(''):'')+'</div>';
     var rmap={}; (D.rateCard||[]).forEach(function(r){ rmap[r.product]=r; });
     var rateOf=function(pr){ var r=rmap[pr]||{}; return p.type==='Stockist'?(r.pts||r.ptr):(r.ptr||r.pts); };
-    h+='<div class="card"><div class="lbl" style="margin-bottom:6px">🧾 '+(p.type==='Doctor'?'ऑर्डर (अगर डॉक्टर खुद दवा रखते हैं)':'ऑर्डर मिला? / Order (कितने पीस)')+'</div>'+D.products.map(function(pr){ var rt=rateOf(pr); return '<div class="qty"><span>'+esc(pr)+(rt?'<br><small class="muted">'+(p.type==='Stockist'?'PTS':'PTR')+' ₹'+esc(rt)+'</small>':'')+'</span><input class="in oq" type="number" inputmode="numeric" min="0" data-p="'+esc(pr)+'" value="'+esc(V.oqty[pr]||'')+'" placeholder="0" style="width:96px;text-align:center"></div>'; }).join('')
+    h+='<div class="card"><div class="lbl" style="margin-bottom:6px">🧾 '+(p.type==='Doctor'?'ऑर्डर (अगर डॉक्टर खुद दवा रखते हैं)':'ऑर्डर मिला? / Order (कितने पीस)')+'</div>'+psearch('vo')+'<div style="max-height:320px;overflow-y:auto">'+D.products.map(function(pr){ var rt=rateOf(pr), r=rmap[pr]||{}; return '<div class="qty" data-g="vo" data-n="'+pkey(pr)+'"><span>'+esc(pr)+'<br><small class="muted">'+[r.pack,rt?(p.type==='Stockist'?'PTS':'PTR')+' ₹'+rt:'',r.mrp?'MRP ₹'+r.mrp:'',r.scheme?'स्कीम '+r.scheme:''].filter(Boolean).map(esc).join(' · ')+'</small></span><input class="in oq" type="number" inputmode="numeric" min="0" data-p="'+esc(pr)+'" value="'+esc(V.oqty[pr]||'')+'" placeholder="0" style="width:96px;text-align:center"></div>'; }).join('')+'<p class="muted" data-none="vo" hidden>Ye product nahi mila</p></div>'
       +'<div class="lbl" style="margin:12px 0 6px">🏷️ डिस्काउंट / स्कीम दिया? / Discount</div><div class="chips">'+[0,5,10,15,20].map(function(x){ return '<button class="chip" data-act="vdisc" data-v="'+x+'" aria-pressed="'+((+V.discount||0)===x)+'">'+(x?x+'%':'नहीं')+'</button>'; }).join('')+'</div>'
       +'<div class="two" style="margin-top:8px"><div class="field"><label for="v_disc" style="font-size:.84rem">या खुद लिखें (%)</label><input class="in" id="v_disc" type="number" inputmode="decimal" min="0" max="100" value="'+esc(V.discount||'')+'" placeholder="0"></div><div class="field"><label for="v_scheme" style="font-size:.84rem">स्कीम / Scheme</label><input class="in" id="v_scheme" value="'+esc(V.scheme||'')+'" placeholder="Jaise 10+1"></div></div>'
       +'<textarea class="in" id="v_order" style="margin-top:8px;min-height:60px" placeholder="और नोट: stock, payment…">'+esc(V.order)+'</textarea></div>';
     if(p.type!=='Doctor'){
+      h+='<div class="card"><div class="lbl">📦 '+TYPE[p.type].hi+' के पास कितना स्टॉक है? / Stock at shop</div><p class="muted" style="margin:2px 0 10px;font-size:.84rem">जो प्रोडक्ट दुकान में गिने, उनकी गिनती लिखें। खत्म हो तो 0 लिखें। बाकी खाली छोड़ें।</p>'+psearch('vc')+'<div style="max-height:300px;overflow-y:auto">'
+        +D.products.map(function(pr){ return '<div class="qty" data-g="vc" data-n="'+pkey(pr)+'"><span>'+esc(pr)+'</span><input class="in cs" type="number" inputmode="numeric" min="0" data-p="'+esc(pr)+'" value="'+esc(V.cstock[pr]!==undefined?V.cstock[pr]:'')+'" placeholder="–" style="width:96px;text-align:center"></div>'; }).join('')+'<p class="muted" data-none="vc" hidden>Ye product nahi mila</p></div></div>';
       var docs=D.parties.filter(function(x){ return x.type==='Doctor'; });
       h+='<div class="card"><div class="lbl">📋 RCPA — कौन डॉक्टर हमारी दवा लिख रहे हैं?</div><p class="muted" style="margin:2px 0 10px;font-size:.84rem">केमिस्ट से पूछें: किस डॉक्टर की पर्ची पर हमारा प्रोडक्ट बिका</p><datalist id="docList">'+docs.map(function(x){ return '<option value="'+esc(drName(x))+'"></option>'; }).join('')+'</datalist>'
         +'<div style="display:flex;flex-direction:column;gap:8px">'+V.rcpa.map(function(r,i){ return '<div class="rc"><input class="in rcd" data-i="'+i+'" list="docList" placeholder="🩺 डॉक्टर का नाम" value="'+esc(r.doctor)+'" autocomplete="off"><div class="r2"><select class="in rcp" data-i="'+i+'">'+D.products.map(function(pr){ return '<option'+(r.product===pr?' selected':'')+'>'+esc(pr)+'</option>'; }).join('')+'</select><input class="in rcq" data-i="'+i+'" type="number" inputmode="numeric" placeholder="Qty" value="'+esc(r.qty||'')+'"><button class="btn sm" data-act="rcdel" data-i="'+i+'" aria-label="Hatayein">✕</button></div></div>'; }).join('')+'</div>'
@@ -796,6 +846,7 @@ function sVisit(id){
 function keepVisitInputs(){ if(!V) return; var r=$('#v_rem'), o=$('#v_order'), nd=$('#v_nd'), nt=$('#v_nt'); if(r) V.remarks=r.value; if(o) V.order=o.value; if(nd) V.nextDate=nd.value; if(nt) V.nextTime=nt.value;
   var vd=$('#v_disc'), vs=$('#v_scheme'); if(vd) V.discount=vd.value; if(vs) V.scheme=vs.value;
   document.querySelectorAll('.oq').forEach(function(e){ var n=Math.max(0,Math.round(+e.value||0)); if(n) V.oqty[e.dataset.p]=n; else delete V.oqty[e.dataset.p]; });
+  document.querySelectorAll('.cs').forEach(function(e){ if(!V.cstock) V.cstock={}; if(e.value==='') delete V.cstock[e.dataset.p]; else V.cstock[e.dataset.p]=Math.max(0,Math.round(+e.value||0)); });
   document.querySelectorAll('.rcd').forEach(function(e){ var r=V.rcpa[+e.dataset.i]; if(r) r.doctor=e.value; });
   document.querySelectorAll('.rcp').forEach(function(e){ var r=V.rcpa[+e.dataset.i]; if(r) r.product=e.value; });
   document.querySelectorAll('.rcq').forEach(function(e){ var r=V.rcpa[+e.dataset.i]; if(r) r.qty=e.value; }); }
@@ -809,7 +860,7 @@ function sDone(r){
     if(digits(p.phone)) h+=langChips()+'<a class="btn wa full" target="_blank" rel="noopener" data-act="walog" data-id="'+esc(p.id)+'" href="'+esc(waUrl(p.phone, msg('missed',p,{date:r.nextDate,time:r.nextTime})))+'">💬 WhatsApp: "आया था, फिर आऊँगा"</a>';
   } else {
     var thank=msg('thanks',p,{prods:r.products});
-    h+='<div class="ok-big"><div class="em">✅</div><h2>विज़िट सेव हो गई</h2><p class="muted">'+esc(p.name)+' · '+esc(r.time)+(r.located?' · 📍 location saved':' · location nahi mili')+'</p></div>';
+    h+='<div class="ok-big"><div class="em">✅</div><h2>विज़िट सेव हो गई</h2><p class="muted">'+esc(p.name)+' · '+esc(r.time)+(r.located?' · 📍 location saved':' · location nahi mili')+'</p>'+(r.located?(r.dist!==''&&r.dist!=null?'<p style="margin:6px 0 0">'+distTag({gps:true,dist:r.dist})+'</p>':r.firstLoc?'<p class="muted" style="margin:6px 0 0;font-size:.85rem">📍 Is '+(TYPE[p.type]?TYPE[p.type].hi:'')+' ki location pehli baar save hui</p>':''):'<p style="margin:6px 0 0"><span class="pill late">❓ Location nahi mili — phone ki location ON rakhein</span></p>')+'</div>';
     if(r.orderValue||+r.discount||r.scheme) h+='<div class="card" style="text-align:center">🧾 ऑर्डर'+(r.orderValue?' <b>₹'+esc(r.orderValue)+'</b>':'')+(+r.discount?' · 🏷️ '+esc(r.discount)+'% डिस्काउंट':'')+(r.scheme?' · स्कीम '+esc(r.scheme):'')+'</div>';
     if(digits(p.phone)) h+=langChips()+'<a class="btn wa full" target="_blank" rel="noopener" data-act="walog" data-id="'+esc(p.id)+'" href="'+esc(waUrl(p.phone, thank))+'">💬 WhatsApp पर धन्यवाद भेजें</a><details><summary class="muted" style="cursor:pointer">मैसेज देखें / Preview</summary><div class="report" style="margin-top:6px">'+esc(thank)+'</div></details>';
   }
@@ -871,9 +922,9 @@ function attPills(m){
 }
 function sManager(){
   var h=top('👔 Manager','Team ka hisaab',true)+'<div class="stack">';
-  h+='<div class="mgr-tabs">'+[['team','👥','टीम'],['plan','🗓️','प्लान'],['missed','❗','बाकी'],['cover','🎯','कवरेज'],['tour','📅','टूर'],['samples','🎁','स्टॉक'],['orders','🧾','ऑर्डर'],['mrs','🧑‍💼','MR'],['products','💊','प्रोडक्ट']].map(function(t){ return '<button data-act="mtab" data-t="'+t[0]+'" aria-pressed="'+(M.tab===t[0])+'"><span class="em">'+t[1]+'</span>'+t[2]+'</button>'; }).join('')+'</div>';
+  h+='<div class="mgr-tabs">'+[['team','👥','टीम'],['plan','🗓️','प्लान'],['missed','❗','बाकी'],['cover','🎯','कवरेज'],['tour','📅','टूर'],['samples','🎁','स्टॉक'],['orders','🧾','ऑर्डर'],['disc','🏷️','डिस्काउंट'],['mrs','🧑‍💼','MR'],['products','💊','प्रोडक्ट']].map(function(t){ return '<button data-act="mtab" data-t="'+t[0]+'" aria-pressed="'+(M.tab===t[0])+'"><span class="em">'+t[1]+'</span>'+t[2]+'</button>'; }).join('')+'</div>';
   var d=M.data; if(!d) return h+'<div class="card"><p class="muted">Loading…</p></div></div>';
-  if(M.tab!=='mrs'&&M.tab!=='products') h+='<div class="field"><label for="m_date">📅 Date'+(M.tab==='tour'||M.tab==='orders'||M.tab==='cover'?' <span class="muted" style="font-weight:500">(महीना: '+esc(monthName(d.month))+')</span>':'')+'</label><input class="in" type="date" id="m_date" value="'+esc(d.date)+'"></div>';
+  if(M.tab!=='mrs'&&M.tab!=='products') h+='<div class="field"><label for="m_date">📅 Date'+(M.tab==='tour'||M.tab==='orders'||M.tab==='cover'||M.tab==='disc'?' <span class="muted" style="font-weight:500">(महीना: '+esc(monthName(d.month))+')</span>':'')+'</label><input class="in" type="date" id="m_date" value="'+esc(d.date)+'"></div>';
   if(M.tab==='team'){
     var tv=0,tc=0,ts=0,tn=0; d.team.forEach(function(m){ tv+=m.visits; tc+=m.calls; ts+=m.samples; tn+=m.notMet.length; });
     h+='<button class="btn pri full" data-act="addmr-go">🧑‍💼 ➕ नया MR जोड़ें / Add MR</button>';
@@ -883,12 +934,13 @@ function sManager(){
       var open=M.open[m.id];
       h+='<div class="mr"><div style="display:flex;gap:8px;align-items:flex-start"><div class="mr-h" style="flex:1" data-act="mopen" data-id="'+esc(m.id)+'"><div><b>'+esc(m.name)+'</b>'+(m.role==='Manager'?' <span class="pill cat">Manager</span>':'')+'<div class="muted" style="font-size:.85rem">📍 '+esc(m.area||'Area nahi chuna')+(m.first?' · ⏱ '+esc(m.first)+'–'+esc(m.last):'')+'</div></div><span>'+(open?'▲':'▼')+'</span></div><button class="btn sm" data-act="medit" data-id="'+esc(m.id)+'" aria-label="Naam badlein">✏️ नाम</button></div>'
         +attPills(m)
+        +(m.route||m.far||m.noGps?'<div class="row" style="align-items:center;flex-wrap:wrap">'+(m.route?'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(m.route)+'">🗺️ दिन का रूट मैप</a>':'')+(m.far?'<span class="pill late">🔴 '+m.far+' विज़िट 1 km+ दूर से</span>':'')+(m.noGps?'<span class="pill cat">❓ '+m.noGps+' बिना GPS</span>':'')+'</div>':'')
         +'<div class="nums"><div><b>'+m.visits+'</b><span>Visits</span></div><div><b>'+m.calls+'</b><span>Calls ('+m.connected+' baat)</span></div><div><b>'+m.samples+'</b><span>Samples</span></div></div>'
         +'<div style="font-size:.86rem">🎯 टारगेट: 🩺 <b>'+m.doctors+'/'+m.target.doctors+'</b> · 💊📦 <b>'+(m.chemists+m.stockists)+'/'+m.target.chemists+'</b>'+(m.coverage.pct!=null?' · महीने का कवरेज <b>'+m.coverage.pct+'%</b>':'')+'</div>'
         +(m.missed.length?'<button class="btn sm full" data-act="mmissed" data-id="'+esc(m.id)+'" style="color:var(--red);border-color:var(--red-soft);background:var(--red-soft)">❗ '+m.missed.length+' विज़िट बाकी / pending — देखें</button>':'<div class="pill done" style="text-align:center">✅ Koi visit baaki nahi</div>');
       if(open) h+='<div class="lbl" style="margin-top:4px">✅ विज़िट / Visits ('+m.list.length+')</div><div class="vlist">'+(m.list.length?m.list.map(function(v){ return '<div class="v"><span class="t">'+esc(v.time)+'</span><div class="g"><b>'+(TYPE[v.type]?TYPE[v.type].em:'')+' '+esc(v.party)+'</b> <span class="muted">'+esc(v.area)+'</span>'
         +(v.met===false?'<br><span style="color:var(--red);font-weight:700">❌ नहीं मिले'+(v.reason?': '+esc(v.reason):'')+'</span>':(v.interest?' · '+esc(v.interest):''))
-        +(v.samples?'<br>🎁 '+esc(v.samples):'')+(v.order?'<br>🧾 '+esc(v.order):'')+(v.rcpa?'<br>📋 '+esc(v.rcpa):'')+(v.discount||v.scheme||v.orderValue?'<br>🏷️ '+esc([v.discount?v.discount+'% off':'',v.scheme,v.orderValue?'₹'+v.orderValue:''].filter(Boolean).join(' · ')):'')+(v.remarks?'<br>📝 '+esc(v.remarks):'')+'</div>'+(v.map?'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(v.map)+'">📍</a>':'<span class="muted" title="No location">–</span>')+'</div>'; }).join(''):'<p class="muted">Is din koi visit nahi</p>')+'</div>';
+        +(v.samples?'<br>🎁 '+esc(v.samples):'')+(v.order?'<br>🧾 '+esc(v.order):'')+(v.rcpa?'<br>📋 '+esc(v.rcpa):'')+(v.discount||v.scheme||v.orderValue?'<br>🏷️ '+esc([v.discount?v.discount+'% off':'',v.scheme,v.orderValue?'₹'+v.orderValue:''].filter(Boolean).join(' · ')):'')+(v.cstock?'<br>📦 '+esc(v.cstock):'')+(v.remarks?'<br>📝 '+esc(v.remarks):'')+'<br>'+distTag(v)+'</div>'+(v.map?'<a class="btn sm" target="_blank" rel="noopener" href="'+esc(v.map)+'">📍</a>':'<span class="muted" title="No location">–</span>')+'</div>'; }).join(''):'<p class="muted">Is din koi visit nahi</p>')+'</div>';
       if(open) h+='<div class="lbl" style="margin-top:4px">📞 कॉल / Calls ('+m.calls+')</div><div class="vlist">'+((m.callList||[]).length?m.callList.map(function(c){ var ok=/baat hui|call hui/i.test(c.outcome); return '<div class="v"><span class="t">'+esc(c.time)+'</span><div class="g"><b>'+(c.via==='WhatsApp'?'💬':'📞')+' '+esc(c.party)+'</b><br><span style="font-weight:700;color:'+(ok?'var(--pri)':'var(--amb)')+'">'+(ok?'✅ ':'⏳ ')+esc(c.outcome)+'</span>'+(c.notes?'<br>📝 '+esc(c.notes):'')+'</div></div>'; }).join(''):'<p class="muted">Is din koi call nahi</p>')+'</div>';
       h+='</div>';
     });
@@ -936,11 +988,17 @@ function sManager(){
       h+='</div>'; });
   }
   if(M.tab==='samples'){
-    var act=d.mrs.filter(function(m){ return m.active; }), prods=d.products.filter(function(p){ return p.active; });
-    h+='<div class="card stack" style="padding-top:14px;border:2px solid var(--pri)"><h3 style="margin:0">📦 MR को सैंपल दें / Issue samples</h3><div class="field"><label for="si_mr">किसको (MR)</label><select class="in" id="si_mr">'+act.map(function(m){ return '<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>'; }).join('')+'</select></div>'
-      +'<div class="two"><div class="field"><label for="si_p">Product</label><select class="in" id="si_p">'+prods.map(function(p){ return '<option>'+esc(p.name)+'</option>'; }).join('')+'</select></div><div class="field"><label for="si_q">कितने</label><input class="in" id="si_q" type="number" inputmode="numeric" placeholder="50"></div></div><button class="btn pri" data-act="missue">✅ सैंपल दें</button></div>';
+    var act=d.mrs.filter(function(m){ return m.active && m.role!=='Manager'; }), prods=d.products.filter(function(p){ return p.active; });
+    var dl='<datalist id="stProd">'+prods.map(function(p){ return '<option value="'+esc(p.name)+'">'+(p.gift?'🎀 Gift':esc(p.pack||''))+'</option>'; }).join('')+'</datalist>';
+    var stTable=function(list, me){ return '<table><thead><tr><th>Product</th><th style="text-align:right">मिले</th>'+(me?'<th style="text-align:right">MR को</th>':'')+'<th style="text-align:right">बांटे</th><th style="text-align:right">बचे</th></tr></thead><tbody>'+list.map(function(x){ return '<tr><td>'+esc(x.product)+'</td><td class="n">'+x.issued+'</td>'+(me?'<td class="n">'+x.out+'</td>':'')+'<td class="n">'+x.given+'</td><td class="n" style="color:'+(x.balance<=5?'var(--red)':'var(--pri)')+'">'+x.balance+'</td></tr>'; }).join('')+'</tbody></table>'; };
+    h+=dl+'<div class="hint">🎁 सैंपल ऐसे चलेंगे: <b>कंपनी ➜ आप (Manager) ➜ MR ➜ डॉक्टर</b>। आप खुद डॉक्टर को दें तो अपनी विज़िट में सैंपल भरें, आपके स्टॉक से कटेगा।</div>';
+    h+='<div class="card stack" style="padding-top:14px;border:2px solid var(--pri)"><h3 style="margin:0">🏢 कंपनी से स्टॉक आया / Stock received</h3><div class="two"><div class="field"><label for="sc_p">Product / Gift</label><input class="in" id="sc_p" list="stProd" placeholder="🔍 नाम लिखें" autocomplete="off"></div><div class="field"><label for="sc_q">कितने</label><input class="in" id="sc_q" type="number" inputmode="numeric" placeholder="100"></div></div><button class="btn pri" data-act="mstock-in">➕ मेरे स्टॉक में जोड़ें</button></div>';
+    h+='<div class="card"><h3>🎒 मेरा स्टॉक (Manager)</h3>'+(d.myStock.length?stTable(d.myStock,true):'<p class="muted" style="margin:0">अभी कोई स्टॉक नहीं। ऊपर कंपनी से आया स्टॉक जोड़ें।</p>')+'</div>';
+    h+='<div class="card stack" style="padding-top:14px;border:2px solid var(--pri)"><h3 style="margin:0">➡️ MR को सैंपल / गिफ्ट दें</h3>'+(act.length?'<div class="field"><label for="si_mr">किसको (MR)</label><select class="in" id="si_mr">'+act.map(function(m){ return '<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>'; }).join('')+'</select></div>'
+      +'<div class="two"><div class="field"><label for="si_p">Product / Gift</label><input class="in" id="si_p" list="stProd" placeholder="🔍 नाम लिखें" autocomplete="off"></div><div class="field"><label for="si_q">कितने</label><input class="in" id="si_q" type="number" inputmode="numeric" placeholder="50"></div></div><button class="btn pri" data-act="missue">✅ MR को दें (मेरे स्टॉक से)</button><p class="muted" style="margin:0;font-size:.8rem">गलत एंट्री हो गई? वही product माइनस में डालें (जैसे -10)। MR ने सैंपल लौटाए तो भी माइनस डालें।</p>':'<p class="muted" style="margin:0">पहले टीम में MR जोड़ें।</p>')+'</div>';
     h+='<div class="lbl">🎒 किस MR के पास कितना स्टॉक</div>';
-    d.team.forEach(function(m){ if(!m.stock.length) return; h+='<div class="mr"><b>'+esc(m.name)+'</b><table><thead><tr><th>Product</th><th style="text-align:right">दिए</th><th style="text-align:right">बांटे</th><th style="text-align:right">बचे</th></tr></thead><tbody>'+m.stock.map(function(x){ return '<tr><td>'+esc(x.product)+'</td><td class="n">'+x.issued+'</td><td class="n">'+x.given+'</td><td class="n" style="color:'+(x.balance<=5?'var(--red)':'var(--pri)')+'">'+x.balance+'</td></tr>'; }).join('')+'</tbody></table></div>'; });
+    d.team.forEach(function(m){ if(!m.stock.length || m.id===d.meId) return; h+='<div class="mr"><b>'+esc(m.name)+'</b>'+stTable(m.stock,false)+'</div>'; });
+    h+='<div class="card"><h3>📒 स्टॉक की एंट्री / Stock log</h3>'+(d.stockLog.length?'<table><thead><tr><th>Date</th><th>कहाँ से ➜ किसको</th><th>Product</th><th style="text-align:right">Qty</th></tr></thead><tbody>'+d.stockLog.map(function(x){ return '<tr><td>'+esc(fdate(x.date))+(x.time?'<br><small class="muted">'+esc(x.time)+'</small>':'')+'</td><td>'+esc(x.from)+' ➜ '+esc(x.toId===d.meId?'मैं (Manager)':x.to)+'</td><td>'+esc(x.product)+'</td><td class="n">'+esc(x.qty)+'</td></tr>'; }).join('')+'</tbody></table>':'<p class="muted" style="margin:0">—</p>')+'</div>';
     var keys=Object.keys(d.samplesMonth).sort();
     h+='<div class="card"><h3>🎁 Product-wise samples</h3>'+(keys.length?'<table><thead><tr><th>Product</th><th style="text-align:right">'+esc(fdate(d.date))+'</th><th style="text-align:right">Is mahine</th></tr></thead><tbody>'+keys.map(function(k){ return '<tr><td>'+esc(k)+'</td><td class="n">'+(d.samplesDay[k]||0)+'</td><td class="n">'+d.samplesMonth[k]+'</td></tr>'; }).join('')+'</tbody></table>':'<p class="muted">Is mahine abhi koi sample nahi</p>')+'</div>';
     h+='<div class="card"><h3>Kisko kya diya ('+esc(fdate(d.date))+')</h3>'+(d.sampleLog.length?'<table><thead><tr><th>MR</th><th>Kisko</th><th>Product</th><th style="text-align:right">Qty</th></tr></thead><tbody>'+d.sampleLog.map(function(s){ return '<tr><td>'+esc(s.mr)+'</td><td>'+esc(s.party)+'</td><td>'+esc(s.product)+'</td><td class="n">'+esc(s.qty)+'</td></tr>'; }).join('')+'</tbody></table>':'<p class="muted">Is din koi sample nahi diya</p>')+'</div>';
@@ -949,8 +1007,18 @@ function sManager(){
     var ok=Object.keys(d.ordersMonth).sort();
     h+='<button class="btn pri full" data-act="summary">📊 पूरे महीने की रिपोर्ट / Monthly summary</button>';
     h+='<div class="card"><h3>🧾 '+esc(monthName(d.month))+' के ऑर्डर (product-wise)'+(d.ordersValueMonth?' · ₹'+esc(d.ordersValueMonth):'')+'</h3>'+(ok.length?'<table><tbody>'+ok.map(function(k){ return '<tr><td>'+esc(k)+'</td><td class="n">'+d.ordersMonth[k]+'</td></tr>'; }).join('')+'</tbody></table>':'<p class="muted">Is mahine abhi koi order nahi</p>')+'</div>';
+    var cs=d.chemStock||[], low=cs.filter(function(x){ return x.qty<=3; });
+    h+='<div class="card"><h3>📦 केमिस्ट / स्टॉकिस्ट के पास स्टॉक</h3><p class="muted" style="margin:0 0 8px;font-size:.84rem">पिछले 60 दिन की आखिरी गिनती। 3 या कम वाले ऊपर (लाल)।'+(low.length?' <b style="color:var(--red)">'+low.length+' जगह माल खत्म होने वाला है</b>':'')+'</p>'+(cs.length?psearch('mc','केमिस्ट या प्रोडक्ट खोजें')+'<div style="max-height:360px;overflow-y:auto"><table><thead><tr><th>Kahan</th><th>Product</th><th style="text-align:right">Stock</th></tr></thead><tbody>'+cs.map(function(x){ return '<tr data-g="mc" data-n="'+esc((x.party+' '+x.product+' '+x.mr).toLowerCase())+'"><td>'+esc(x.party)+'<br><small class="muted">'+esc(fdate(x.date)+' · '+x.mr)+'</small></td><td>'+esc(x.product)+'</td><td class="n" style="color:'+(x.qty<=3?'var(--red)':'var(--pri)')+'">'+x.qty+'</td></tr>'; }).join('')+'</tbody></table></div>':'<p class="muted" style="margin:0">Abhi koi entry nahi. MR chemist visit mein "📦 स्टॉक" bharenge to yahan dikhega.</p>')+'</div>';
     h+='<div class="card"><h3>📋 RCPA — कौन डॉक्टर हमारी दवा लिख रहे हैं</h3>'+(d.rcpaByDoctor.length?'<div class="vlist">'+d.rcpaByDoctor.map(function(r){ return '<div class="v"><span style="font-size:1.2rem">🩺</span><div class="g"><b>'+esc(r.doctor)+'</b><br>'+Object.keys(r.products).map(function(k){ return esc(k)+' <b>'+r.products[k]+'</b>'; }).join(' · ')+'</div></div>'; }).join('')+'</div>':'<p class="muted">Abhi koi RCPA nahi. Chemist visit mein MR bharte hain.</p>')+'</div>';
     h+='<div class="card"><h3>Order list</h3>'+(d.orderLog.length?'<table><thead><tr><th>Date</th><th>Kisse</th><th>Product</th><th style="text-align:right">Qty</th></tr></thead><tbody>'+d.orderLog.map(function(o){ return '<tr><td>'+esc(fdate(o.date))+'<br><small class="muted">'+esc(o.mr)+'</small></td><td>'+esc(o.party)+(o.discount?'<br><small class="muted">🏷️ '+esc(o.discount)+'% off</small>':'')+'</td><td>'+esc(o.product)+'</td><td class="n">'+esc(o.qty)+(o.value?'<br><small class="muted">₹'+esc(o.value)+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table>':'<p class="muted">—</p>')+'</div>';
+  }
+  if(M.tab==='disc'){
+    var byP={}, order=[]; d.discountLog.forEach(function(x){ var k=x.partyId||x.party; if(!byP[k]){ byP[k]={party:x.party,type:x.type,area:x.area,mr:x.mr,list:[],total:0}; order.push(k); } byP[k].list.push(x); byP[k].total+=(+x.value||0); });
+    h+='<div class="hint">🏷️ <b>'+esc(monthName(d.month))+'</b> में किस डॉक्टर / केमिस्ट / स्टॉकिस्ट को कितना डिस्काउंट या कौन सी स्कीम दी गई ('+d.discountLog.length+' बार, '+order.length+' पार्टी)।</div>';
+    h+=psearch('md','पार्टी, MR या स्कीम खोजें');
+    h+=order.length?order.map(function(k){ var g=byP[k]; return '<div class="mr" data-g="md" data-n="'+esc((g.party+' '+g.mr+' '+g.area+' '+g.list.map(function(x){ return (x.scheme||'')+' '+(x.discount||''); }).join(' ')).toLowerCase())+'"><div class="mr-h"><div><b>'+(TYPE[g.type]?TYPE[g.type].em:'')+' '+esc(g.party)+'</b><div class="muted" style="font-size:.84rem">'+esc([g.area,'MR: '+g.mr].filter(Boolean).join(' · '))+'</div></div>'+(g.total?'<b>₹'+esc(Math.round(g.total))+'</b>':'')+'</div>'
+      +'<table><tbody>'+g.list.map(function(x){ return '<tr><td style="width:64px">'+esc(fdate(x.date))+'</td><td>'+(+x.discount?'<b>'+esc(x.discount)+'% off</b>':'')+(+x.discount&&x.scheme?' + ':'')+(x.scheme?'स्कीम <b>'+esc(x.scheme)+'</b>':'')+(x.order?'<br><small class="muted">'+esc(x.order)+'</small>':'')+'</td><td class="n">'+(x.value?'₹'+esc(x.value):'')+'</td></tr>'; }).join('')+'</tbody></table></div>'; }).join('')+'<p class="muted" data-none="md" hidden>Kuch nahi mila</p>'
+      :'<div class="card empty"><span class="em">🏷️</span><p>Is mahine abhi koi discount / scheme nahi di gayi.</p></div>';
   }
   if(M.tab==='mrs'){
     h+='<div class="card stack" style="padding-top:14px;border:2px solid var(--pri)"><h3 style="margin:0">🧑‍💼 ➕ नया MR जोड़ें / Add MR</h3><div class="field"><label for="m_name">Naam</label><input class="in" id="m_name"></div><div class="field"><label for="m_phone">Mobile (WhatsApp)</label><input class="in" id="m_phone" type="tel" inputmode="numeric"></div><button class="btn pri" data-act="maddmr">MR jodein aur link banayein</button></div>';
@@ -965,10 +1033,14 @@ function sManager(){
     h+='<div class="card"><h3>📊 सारा डेटा / All data</h3><p class="muted" style="margin:0 0 10px;font-size:.86rem">Har MR aur manager ki har entry (visit, call, sample, order, plan, photo link) apne aap Google Sheet mein save hoti hai. Alag copy chahiye to backup banayein.</p><div class="stack" style="padding:0;gap:8px"><a class="btn full" target="_blank" rel="noopener" href="'+esc(d.sheetUrl)+'">📊 Google Sheet kholein</a><button class="btn pri full" data-act="mbackup">💾 पूरे डेटा की बैकअप कॉपी बनाएं</button>'+(M.backup?'<a class="btn sm full" target="_blank" rel="noopener" href="'+esc(M.backup)+'">✅ Backup bana — kholein</a>':'')+'</div></div>';
   }
   if(M.tab==='products'){
+    var pr=d.products.filter(function(p){ return !p.gift; }), gf=d.products.filter(function(p){ return p.gift; });
     h+='<div class="card stack" style="padding-top:14px"><div class="field"><label for="m_prod">➕ Naya product</label><input class="in" id="m_prod"></div><button class="btn pri" data-act="maddprod">Product jodein</button></div>';
-    h+='<div class="hint">💰 <b>रेट कार्ड</b>: MRP, PTR (केमिस्ट का रेट), PTS (स्टॉकिस्ट का रेट) भरें। ऑर्डर की कीमत इन्हीं से अपने आप बनेगी। <a href="#" data-act="library">📚 कैटलॉग / ब्रोशर अपलोड</a></div>';
-    d.products.forEach(function(p,i){ h+='<div class="mr"><div class="mr-h"><b>'+esc(p.name)+(p.active?'':' <span class="pill late">Band</span>')+'</b><button class="btn sm" data-act="mprod" data-p="'+esc(p.name)+'" data-on="'+(!p.active)+'">'+(p.active?'Band karein':'Chalu karein')+'</button></div>'
-      +'<div style="display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:6px">'+[['pack','Pack','10 tab'],['mrp','MRP ₹',''],['ptr','PTR ₹',''],['pts','PTS ₹','']].map(function(f){ return '<div class="field"><label for="rt_'+f[0]+'_'+i+'" style="font-size:.78rem">'+f[1]+'</label><input class="in" style="padding:8px" id="rt_'+f[0]+'_'+i+'" '+(f[0]==='pack'?'':'inputmode="decimal" ')+'value="'+esc(p[f[0]]||'')+'" placeholder="'+f[2]+'"></div>'; }).join('')+'</div>'
+    h+='<div class="card stack" style="padding-top:14px"><h3 style="margin:0">🎀 गिफ्ट / Gifts</h3><div class="chips">'+gf.map(function(g){ return '<button class="chip" data-act="mprod" data-p="'+esc(g.name)+'" data-on="'+(!g.active)+'" aria-pressed="'+g.active+'">'+esc(g.name)+(g.active?' ✓':' (band)')+'</button>'; }).join('')+'</div><p class="muted" style="margin:0;font-size:.8rem">Gift par tap karke band / chalu karein.</p><div class="row"><input class="in" id="m_gift" style="flex:1" placeholder="Naya gift, jaise: Pen stand"><button class="btn pri" data-act="maddgift" style="flex:0 0 auto">➕</button></div></div>';
+    h+='<div class="hint">💰 <b>रेट कार्ड</b>: कंपनी की 2026 प्राइस लिस्ट के सारे प्रोडक्ट ऐप में हैं। PTR = MRP में से PTR% घटाकर। PTS (स्टॉकिस्ट का रेट) खाली हो तो PTR लगेगा। <a href="#" data-act="ratecard">📄 पूरा रेट कार्ड देखें</a></div>';
+    h+='<button class="btn sm full" data-act="mpricelist">🔄 कंपनी प्राइस लिस्ट दोबारा डालें (रेट फिर से भरें)</button>';
+    h+=psearch('mp')+'<p class="muted" data-none="mp" hidden>Ye product nahi mila</p>';
+    pr.forEach(function(p){ var i=d.products.indexOf(p); h+='<div class="mr" data-g="mp" data-n="'+esc((p.name+' '+(p.ind||'')).toLowerCase())+'"><div class="mr-h"><div><b>'+esc(p.name)+(p.active?'':' <span class="pill late">Band</span>')+'</b>'+(p.ind?'<div class="muted" style="font-size:.82rem">'+esc(p.ind)+(p.box?' · Box '+esc(p.box):'')+'</div>':'')+'</div><button class="btn sm" data-act="mprod" data-p="'+esc(p.name)+'" data-on="'+(!p.active)+'">'+(p.active?'Band karein':'Chalu karein')+'</button></div>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:6px">'+[['pack','Pack','60T'],['mrp','MRP ₹',''],['ptr','PTR ₹',''],['pts','PTS ₹',''],['scheme','स्कीम','3+1']].map(function(f){ return '<div class="field"><label for="rt_'+f[0]+'_'+i+'" style="font-size:.74rem">'+f[1]+'</label><input class="in" style="padding:8px 6px" id="rt_'+f[0]+'_'+i+'" '+(f[0]==='pack'||f[0]==='scheme'?'':'inputmode="decimal" ')+'value="'+esc(p[f[0]]||'')+'" placeholder="'+f[2]+'"></div>'; }).join('')+'</div>'
       +'<button class="btn sm" data-act="mrate" data-i="'+i+'" data-p="'+esc(p.name)+'">💾 रेट सेव करें</button></div>'; });
   }
   return h+'</div>';
@@ -1015,6 +1087,15 @@ function msg(kind, p, o, lg){
     brochure:{en:'Please find our '+(o.title||'product catalogue')+' for your reference:\n'+(o.link||'')+'\n\nI would be happy to share any further details.',
       hi:'आपकी जानकारी के लिए हमारा '+(o.title||'प्रोडक्ट कैटलॉग')+' भेज रहा हूँ:\n'+(o.link||'')+'\n\nकिसी भी अतिरिक्त जानकारी के लिए अवश्य बताएं।',
       hg:'Aapki jaankari ke liye hamara '+(o.title||'product catalogue')+' bhej raha hoon:\n'+(o.link||'')+'\n\nKisi bhi aur jaankari ke liye zaroor batayein.'},
+    catalogue:{en:'Please find our product catalogue 2026 for your reference:\n'+ASSET+CATALOGUE.pdf+'\n\nI would be happy to share samples or any further details.',
+      hi:'आपकी जानकारी के लिए हमारा प्रोडक्ट कैटलॉग 2026 भेज रहा हूँ:\n'+ASSET+CATALOGUE.pdf+'\n\nसैंपल या किसी भी अतिरिक्त जानकारी के लिए अवश्य बताएं।',
+      hg:'Aapki jaankari ke liye hamara product catalogue 2026 bhej raha hoon:\n'+ASSET+CATALOGUE.pdf+'\n\nSample ya kisi bhi aur jaankari ke liye zaroor batayein.'},
+    pricelist:{en:'Please find our complete price list 2026 (MRP inclusive of GST):\n'+ASSET+PRICE_PDF+'\n\nKindly let me know your requirement.',
+      hi:'हमारी पूरी प्राइस लिस्ट 2026 (MRP में GST शामिल) भेज रहा हूँ:\n'+ASSET+PRICE_PDF+'\n\nकृपया अपनी आवश्यकता बताएं।',
+      hg:'Hamari poori price list 2026 (MRP mein GST shaamil) bhej raha hoon:\n'+ASSET+PRICE_PDF+'\n\nKripya apni zaroorat batayein.'},
+    qr:{en:'For payment, kindly scan our UPI QR code or pay to the UPI ID below:\nUPI ID: '+UPI.id+'\nName: '+UPI.name+'\nQR code: '+ASSET+UPI.img+'\n\nKindly share the payment screenshot once done. Thank you.',
+      hi:'भुगतान के लिए कृपया हमारा UPI QR कोड स्कैन करें या नीचे दी गई UPI ID पर भुगतान करें:\nUPI ID: '+UPI.id+'\nनाम: '+UPI.name+'\nQR कोड: '+ASSET+UPI.img+'\n\nभुगतान के बाद कृपया स्क्रीनशॉट भेजें। धन्यवाद।',
+      hg:'Payment ke liye kripya hamara UPI QR code scan karein ya neeche di gayi UPI ID par payment karein:\nUPI ID: '+UPI.id+'\nNaam: '+UPI.name+'\nQR code: '+ASSET+UPI.img+'\n\nPayment ke baad kripya screenshot bhejein. Dhanyavaad.'},
     rate:{en:'Please find our current rate list below:\n\n'+rateLines(p.type)+'\n\nKindly let me know your requirement.',
       hi:'हमारी वर्तमान रेट लिस्ट नीचे दी गई है:\n\n'+rateLines(p.type)+'\n\nकृपया अपनी आवश्यकता बताएं।',
       hg:'Hamari current rate list neeche di gayi hai:\n\n'+rateLines(p.type)+'\n\nKripya apni zaroorat batayein.'},
@@ -1063,9 +1144,12 @@ function waSheet(p){
   if(p.type!=='Doctor') t=[t[0],t[1],t[3],t[2]];
   sheet('<h3>💬 WhatsApp — '+esc(drName(p))+'</h3>'+langChips()+'<div class="big-choice">'+t.map(function(x){ var m=msg(x[2],p,x[3]); return '<a target="_blank" rel="noopener" data-act="wasend" data-id="'+esc(p.id)+'" href="'+esc(waUrl(p.phone,m))+'"><span class="em">'+x[0]+'</span><span>'+esc(x[1])+'<br><small class="muted" style="font-weight:500;white-space:pre-line">'+esc(m.split('\n\n')[1].slice(0,110))+'…</small></span></a>'; }).join('')
     +((D.rateCard||[]).some(function(r){ return r.mrp||r.ptr||r.pts; })?'<a target="_blank" rel="noopener" data-act="wasend" data-id="'+esc(p.id)+'" href="'+esc(waUrl(p.phone,msg('rate',p,{})))+'"><span class="em">💰</span><span>रेट कार्ड / Rate list</span></a>':'')
+    +shareBtn('catalogue',p,'<span class="em">📖</span><span>कैटलॉग 2026 / Catalogue<br><small class="muted" style="font-weight:500">PDF भेजें</small></span>','')
+    +shareBtn('pricelist',p,'<span class="em">📄</span><span>प्राइस लिस्ट PDF / Price list</span>','')
+    +(p.type!=='Doctor'?shareBtn('qr',p,'<span class="em">💳</span><span>पेमेंट QR / Payment QR<br><small class="muted" style="font-weight:500">UPI: '+esc(UPI.id)+'</small></span>',''):'')
     +(D.library||[]).slice(0,6).map(function(f){ return '<a target="_blank" rel="noopener" data-act="wasend" data-id="'+esc(p.id)+'" href="'+esc(waUrl(p.phone,msg('brochure',p,{title:f.title,link:f.link})))+'"><span class="em">'+(f.type==='PDF'?'📄':'🖼️')+'</span><span>'+esc(f.title)+'<br><small class="muted" style="font-weight:500">कैटलॉग / ब्रोशर भेजें</small></span></a>'; }).join('')
     +'<a target="_blank" rel="noopener" data-act="wasend" data-id="'+esc(p.id)+'" href="'+esc(waUrl(p.phone,''))+'"><span class="em">✍️</span>खुद लिखें / Write your own</a></div><button class="btn" data-act="close-sheet">बंद करें</button>');
-  waSheet.p=p;
+  waSheet.p=p; prefetchShare();
 }
 
 // ---------- events ----------
@@ -1116,12 +1200,14 @@ document.addEventListener('click', function(e){
       var orders=Object.keys(V.oqty).map(function(k){ return {product:k, qty:V.oqty[k]}; });
       var rcpa=V.rcpa.filter(function(r){ return r.doctor.trim() && r.product; }).map(function(r){ return {doctor:r.doctor.trim(), product:r.product, qty:+r.qty||0}; });
       if(!V.met && !V.reason) return toast('Kyon nahi mile? Ek reason chuniye');
-      if(V.met && !V.products.length && !V.remarks.trim() && !V.order.trim() && !orders.length && !rcpa.length && !(+V.discount) && !(V.scheme||'').trim()) return toast('Kam se kam ek product chuniye ya remark likhiye');
+      var cstock=Object.keys(V.cstock||{}).map(function(k){ return {product:k, qty:V.cstock[k]}; });
+      var given=Object.keys(V.qty).filter(function(k){ return V.qty[k]>0 && (V.products.indexOf(k)>=0 || (D.gifts||[]).indexOf(k)>=0); });
+      if(V.met && !V.products.length && !given.length && !cstock.length && !V.remarks.trim() && !V.order.trim() && !orders.length && !rcpa.length && !(+V.discount) && !(V.scheme||'').trim()) return toast('Kam se kam ek product chuniye ya remark likhiye');
       el.disabled=true; busy(true);
       return locate().then(function(loc){ var payload={partyId:V.partyId, met:V.met, notMetReason:V.met?'':V.reason, products:V.met?V.products:[], interest:V.met?V.interest:'', assessment:V.met?V.assessment:'', remarks:V.remarks, order:V.met?V.order:'', nextDate:V.nextDate, nextTime:V.nextDate?V.nextTime:'',
           orders:V.met?orders:[], rcpa:V.met?rcpa:[], discount:V.met?(+V.discount||0):0, scheme:V.met?(V.scheme||''):'',
-          samples:V.met?V.products.map(function(p){ return {product:p, qty:V.qty[p]||0}; }):[], lat:loc?loc.lat:'', lng:loc?loc.lng:''};
-        return run('saveVisit', payload).then(function(r){ var done={orderValue:r.orderValue, discount:V.discount, scheme:V.scheme, partyId:V.partyId, met:V.met, reason:V.reason, time:r.time, located:!!loc, products:V.products.slice(), nextDate:payload.nextDate, nextTime:payload.nextTime};
+          samples:V.met?given.map(function(p){ return {product:p, qty:V.qty[p]}; }):[], cstock:V.met?cstock:[], lat:loc?loc.lat:'', lng:loc?loc.lng:''};
+        return run('saveVisit', payload).then(function(r){ var done={orderValue:r.orderValue, discount:V.discount, scheme:V.scheme, partyId:V.partyId, met:V.met, reason:V.reason, time:r.time, located:!!loc, dist:r.dist, firstLoc:r.firstLoc, products:V.products.slice(), nextDate:payload.nextDate, nextTime:payload.nextTime};
           V=null; return refresh().then(function(){ busy(false); nav=[{s:'home'},{s:'done',a:done}]; render(); window.scrollTo(0,0); }); }); }).catch(function(e){ el.disabled=false; fail(e); }); }
     // attendance
     case 'daystart': { busy(true); return locate().then(function(loc){ return run('dayMark','start',loc); }).then(function(a){ busy(false); D.attendance=a; toast('🟢 दिन शुरू · '+a.start); render(); }).catch(fail); }
@@ -1167,11 +1253,23 @@ document.addEventListener('click', function(e){
       return call('saveTourPlan', T.month, ent).then(function(){ toast('✅ टूर प्लान सेव · Manager approval ke liye gaya'); T.rows=null; return refresh().then(function(){ render(); }); }); }
     case 'stock': return go('stock');
     case 'library': return go('library');
+    case 'catalogue': return go('catalogue');
+    case 'qr': return go('qr');
+    case 'ratecard': return go('ratecard');
+    case 'share': { var sf=SHARE[el.dataset.f]; if(sf && typeof sf==='object'){ e.preventDefault(); var pp=party(id)||{name:'',type:''}; navigator.share({files:[sf], text:msg(el.dataset.k,pp,{})}).catch(function(){}); } return; }
+    case 'mstock-in': case 'missue': { var inn=act==='mstock-in', pq=+$(inn?'#sc_q':'#si_q').value, pp2=($(inn?'#sc_p':'#si_p').value||'').trim();
+      if(!pp2) return toast('Product chuniye'); if(!pq) return toast('Kitne, ye likhiye');
+      var known=M.data.products.some(function(x){ return x.name===pp2; }); if(!known) return toast('Ye product list mein nahi hai. List se chuniye.');
+      var mine=(M.data.myStock.filter(function(x){ return x.product===pp2; })[0]||{balance:0}).balance;
+      var to=inn?M.data.meId:$('#si_mr').value, toName=inn?'':($('#si_mr').selectedOptions[0]||{}).textContent;
+      return call('issueStock',{mrId:to, product:pp2, qty:pq}).then(function(){ toast(inn?'✅ '+pq+' '+pp2+' स्टॉक में जुड़े':'✅ '+toName+' को '+pq+' '+pp2+' दिए'+(pq>mine?' (आपका स्टॉक कम था)':'')); return refresh().then(function(){ return loadMgr(); }); }); }
+    case 'maddgift': { var gn=($('#m_gift').value||'').trim(); if(!gn) return toast('Gift ka naam likhiye'); return call('saveProduct', gn, true, 'Gift').then(function(){ toast('🎀 Gift jud gaya'); return refresh().then(function(){ return loadMgr(); }); }); }
+    case 'mpricelist': return call('loadPriceList').then(function(n){ toast('✅ Price list daal di ('+n+')'); return refresh().then(function(){ return loadMgr(); }); });
     case 'libdel': if(!el.classList.contains('armed')){ el.classList.add('armed'); el.textContent='पक्का?'; return; } return call('deleteLibrary', id).then(function(l){ D.library=l; toast('हटा दिया'); render(); });
     case 'summary': SM.data=null; SM.mr=''; SM.month=''; return go('summary');
     case 'smmonth': SM.month=el.dataset.v; SM.data=null; return render();
     case 'mrate': { var g=function(k){ return ($('#rt_'+k+'_'+el.dataset.i)||{}).value||''; };
-      return call('setRate', el.dataset.p, {pack:g('pack'), mrp:g('mrp'), ptr:g('ptr'), pts:g('pts')}).then(function(){ toast('💰 रेट सेव'); return refresh().then(function(){ return loadMgr(); }); }); }
+      return call('setRate', el.dataset.p, {pack:g('pack'), mrp:g('mrp'), ptr:g('ptr'), pts:g('pts'), scheme:g('scheme')}).then(function(){ toast('💰 रेट सेव'); return refresh().then(function(){ return loadMgr(); }); }); }
     case 'import': I={rows:null,file:'',mr:'',area:''}; return go('import');
     case 'impgo': { var ia=$('#impArea'), im=$('#impMr'); if(ia) I.area=ia.value.trim(); if(im) I.mr=im.value;
       var noA=I.rows.filter(function(r){ return !r.area; }).length; if(noA && !I.area) return toast('Khaali area waalon ka area likhiye');
@@ -1206,8 +1304,6 @@ document.addEventListener('click', function(e){
     case 'mprod': return call('saveProduct', el.dataset.p, el.dataset.on==='true').then(function(){ return refresh().then(function(){ return loadMgr(); }); });
     case 'mtarget': return call('setTargets', id, $('#tgd_'+id).value, $('#tgc_'+id).value).then(function(){ toast('🎯 टारगेट सेव'); return loadMgr(); });
     case 'mtour': return call('approveTour', id, M.data.month).then(function(){ toast('✅ टूर प्लान approve'); return loadMgr(); });
-    case 'missue': { var q=+$('#si_q').value; if(!q) return toast('Kitne sample, ye likhiye'); var mid=$('#si_mr').value, pr=$('#si_p').value;
-      return call('issueStock',{mrId:mid, product:pr, qty:q}).then(function(){ toast('✅ '+q+' '+pr+' दे दिए'); return refresh().then(function(){ return loadMgr(); }); }); }
     case 'pdel': { var pd=party(id); return sheet('<h3>🗑️ '+esc(drName(pd))+' को हटाएं?</h3><p class="muted" style="margin:0">List aur aage ke plan se hat jayega. Purani visits ka record Google Sheet mein rahega.</p><button class="btn red" data-act="pdel-go" data-id="'+esc(id)+'">🗑️ हाँ, हटाएं</button><button class="btn" data-act="close-sheet">नहीं</button>'); }
     case 'pdel-go': return call('deleteParty', id).then(function(){ closeSheet(); return refresh(); }).then(function(){ toast('हटा दिया'); back(); });
     case 'fdel': if(!el.classList.contains('armed')){ el.classList.add('armed'); el.textContent='पक्का?'; return; }
@@ -1217,6 +1313,7 @@ document.addEventListener('click', function(e){
   }
 });
 document.addEventListener('input', function(e){ if(e.target.id==='areaQ'){ filterAreas(e.target.value); return; }
+  if(e.target.classList.contains('psearch')){ PQ[e.target.dataset.g]=e.target.value; applySearch(); return; }
   if(e.target.id==='slotQ'){ var q=e.target.value.trim().toLowerCase(); document.querySelectorAll('#slotList [data-name]').forEach(function(b){ b.hidden=!!q && b.dataset.name.indexOf(q)<0; }); document.querySelectorAll('#slotList [data-grp]').forEach(function(g){ g.hidden=!g.querySelector('[data-name]:not([hidden])'); }); return; } if(e.target.id==='q'){ L.q=e.target.value; var pos=e.target.selectionStart; render(); var q=$('#q'); q.focus(); try{ q.setSelectionRange(pos,pos); }catch(x){} } });
 function fileToB64(file){ return new Promise(function(res, rej){
   if(file.type==='application/pdf'){ if(file.size>10*1024*1024) return rej(new Error('PDF 10 MB se chhoti honi chahiye'));
