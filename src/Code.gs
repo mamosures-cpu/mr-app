@@ -79,7 +79,7 @@ const PRICE_LIST = [ // [Product, Pack, Indication, Box Qty, MRP, PTR, Scheme] �
 const SHEETS = {
   MRs:      ['ID', 'Name', 'Phone', 'Role', 'Active', 'Key', 'Created', 'Target Doctors', 'Target Chemists'],
   Products: ['Product', 'Active', 'Pack', 'MRP', 'PTR', 'PTS', 'Indication', 'Box Qty', 'Scheme', 'Kind'],
-  Parties:  ['ID', 'Type', 'Name', 'Speciality', 'Clinic', 'Area', 'Phone', 'Address', 'Category', 'Lat', 'Lng', 'MR_ID', 'MR Name', 'Created', 'City', 'DOB', 'Anniversary', 'Visit Days', 'Visit Dates', 'Visit Time', 'Days Set'],
+  Parties:  ['ID', 'Type', 'Name', 'Speciality', 'Clinic', 'Area', 'Phone', 'Address', 'Category', 'Lat', 'Lng', 'MR_ID', 'MR Name', 'Created', 'City', 'DOB', 'Anniversary', 'Visit Days', 'Visit Dates', 'Visit Time', 'Days Set', 'Meet Date', 'Meet Time'],
   Plan:     ['Date', 'MR_ID', 'MR Name', 'Area', 'Time'],
   Visits:   ['ID', 'Date', 'Time', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Area', 'Products', 'Interest', 'Assessment', 'Samples', 'Remarks', 'Order Note', 'Next Date', 'Next Time', 'Lat', 'Lng', 'Map Link', 'Met', 'Not Met Reason', 'RCPA', 'Discount %', 'Scheme', 'Order Value', 'Distance m', 'Chemist Stock'],
   Samples:  ['Date', 'MR_ID', 'MR Name', 'Party_ID', 'Party Name', 'Type', 'Product', 'Qty', 'Visit_ID'],
@@ -279,6 +279,12 @@ function carry_(p, lastMetDate, slotIdx, today) {
   }
   return miss ? { date: miss, why: why } : null;
 }
+/** Next date to meet: the date set on the party (add/edit form) until a visit on or after it, else the last visit's follow-up date. */
+function nextMeet_(p, lv) {
+  const md = String(p['Meet Date'] || '');
+  if (md && (!lv || lv.Date < md)) return { nextDate: md, nextTime: p['Meet Time'] || '' };
+  return { nextDate: lv ? lv['Next Date'] : '', nextTime: lv ? lv['Next Time'] : '' };
+}
 function daysBetween_(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5); }
 
 // ---------- auth ----------
@@ -310,7 +316,7 @@ function boot(key) {
       id: p.ID, type: p.Type, name: p.Name, speciality: p.Speciality, clinic: p.Clinic, area: p.Area, phone: p.Phone,
       address: p.Address, category: p.Category, lat: p.Lat, lng: p.Lng, mrName: p['MR Name'], city: p.City, created: String(p.Created || '').slice(0, 10),
       lastVisit: lv ? lv.Date : '', lastInterest: lv ? lv.Interest : '',
-      nextDate: lv ? lv['Next Date'] : '', nextTime: lv ? lv['Next Time'] : '',
+      ...nextMeet_(p, lv),
       visitedToday: !!lv && lv.Date === today,
       notMetToday: visits.some(v => v.Party_ID === p.ID && v.Date === today && !met_(v)),
       due: !lv || since >= gap,
@@ -347,7 +353,7 @@ function boot(key) {
     attendance: att ? { start: att['Start Time'], end: att['End Time'] } : null,
     dayPlan: dayPlan, tour: tour, birthdays: birthdays, stock: stockFor_(u.ID),
     target: { doctors: Number(u['Target Doctors']) || DEFAULT_TARGET.doctors, chemists: Number(u['Target Chemists']) || DEFAULT_TARGET.chemists,
-      doctorsMet: todayVisits.filter(v => met_(v) && v.Type === 'Doctor').length, chemistsMet: todayVisits.filter(v => met_(v) && v.Type !== 'Doctor').length },
+      doctorsMet: todayVisits.filter(v => met_(v) && v.Type === 'Doctor').length, chemistsMet: todayVisits.filter(v => met_(v) && (v.Type === 'Chemist' || v.Type === 'Stockist')).length },
     stats: {
       notMet: todayVisits.filter(v => !met_(v)).length,
       visits: todayVisits.filter(met_).length,
@@ -373,7 +379,7 @@ function setArea(key, area) {
 
 function saveParty(key, p) {
   const u = auth_(key);
-  const type = ['Doctor', 'Chemist', 'Stockist'].indexOf(p.type) >= 0 ? p.type : 'Doctor';
+  const type = ['Doctor', 'Chemist', 'Stockist', 'Other'].indexOf(p.type) >= 0 ? p.type : 'Doctor';
   const name = clean_(p.name, 80);
   if (!name) throw new Error('Naam likhiye.');
   const rec = {
@@ -383,7 +389,9 @@ function saveParty(key, p) {
     DOB: /^\d{2}-\d{2}$/.test(p.dob || '') ? p.dob : '', Anniversary: /^\d{2}-\d{2}$/.test(p.anniversary || '') ? p.anniversary : '',
     'Visit Days': WEEK_.filter(d => String(p.visitDays || '').split(',').indexOf(d) >= 0).join(','),
     'Visit Dates': Array.from(new Set(String(p.visitDates || '').split(/[^0-9]+/).map(Number).filter(n => n >= 1 && n <= 31))).sort((a, b) => a - b).join(','),
-    'Visit Time': /^\d{2}:\d{2}$/.test(p.visitTime || '') ? p.visitTime : ''
+    'Visit Time': /^\d{2}:\d{2}$/.test(p.visitTime || '') ? p.visitTime : '',
+    // date (and time) to meet them: shows in the follow-up list and plan of that day only
+    'Meet Date': /^\d{4}-\d{2}-\d{2}$/.test(p.meetDate || '') ? p.meetDate : '', 'Meet Time': /^\d{2}:\d{2}$/.test(p.meetTime || '') ? p.meetTime : ''
   };
   return withLock_(() => {
     const norm = x => String(x || '').toLowerCase().replace(/^dr\.?\s*/, '').replace(/\s+/g, ' ').trim();
@@ -502,7 +510,7 @@ function dayReport(key) {
   if (att) lines.push('Kaam: ' + (att['Start Time'] || '-') + ' se ' + (att['End Time'] || 'abhi chal raha'));
   if (slots.length) lines.push('Aaj ka plan: ' + slotDone + '/' + slots.length + ' poora');
   lines.push('');
-  lines.push('Visits: ' + visits.length + ' (Doctor ' + byType('Doctor') + ', Chemist ' + byType('Chemist') + ', Stockist ' + byType('Stockist') + ')');
+  lines.push('Visits: ' + visits.length + ' (Doctor ' + byType('Doctor') + ', Chemist ' + byType('Chemist') + ', Stockist ' + byType('Stockist') + (byType('Other') ? ', Others ' + byType('Other') : '') + ')');
   lines.push('Calls: ' + calls.length + ' (connected ' + calls.filter(c => /baat hui|connected|call hui/i.test(c.Outcome)).length + ')');
   const sk = Object.keys(sampleSum);
   lines.push('Samples: ' + (sk.length ? sk.map(k => k + ' ' + sampleSum[k]).join(', ') : 'none'));
@@ -703,7 +711,7 @@ function autoPlan(key, start, gap, date, area, areaOnly) {
   // must-meet first, from any area: missed earlier (carried over), then today's fixed visit day/date
   const must = p => areaOnly ? 0 : (p.carry && date >= d.today ? 2 : 0) + (onDay_({ 'Visit Days': p.visitDays, 'Visit Dates': p.visitDates }, date) ? 1 : 0);
   const pick = d.parties.filter(p => ((area && p.area === area) || must(p)) && planned.indexOf(p.id) < 0 && !(date === d.today && p.visitedToday))
-    .sort((a, b) => (must(b) - must(a)) || ((b.nextDate && b.nextDate <= date) - (a.nextDate && a.nextDate <= date)) || (b.due - a.due) || (a.type === 'Doctor' ? -1 : 1));
+    .sort((a, b) => (must(b) - must(a)) || ((b.nextDate === date) - (a.nextDate === date)) || (b.due - a.due) || (a.type === 'Doctor' ? -1 : 1));
   if (!area && !pick.length) throw new Error('Pehle area chuniye.');
   let [h, m] = (/^\d{2}:\d{2}$/.test(start || '') ? start : '10:00').split(':').map(Number);
   gap = Math.max(10, Math.min(120, Number(gap) || 30));
@@ -754,7 +762,7 @@ function importParties(key, list, mrId) {
       if (seen['n:' + norm(name) + '|' + norm(area)] || (ph10.length === 10 && seen['p:' + ph10])) { skipped++; return; }
       seen['n:' + norm(name) + '|' + norm(area)] = 1; if (ph10.length === 10) seen['p:' + ph10] = 1;
       const t = String(p.type || '').toLowerCase();
-      const type = /chem|केमि|medical|pharmacy/.test(t) ? 'Chemist' : /stock|स्टॉक|distrib/.test(t) ? 'Stockist' : 'Doctor';
+      const type = /chem|केमि|medical|pharmacy/.test(t) ? 'Chemist' : /stock|स्टॉक|distrib/.test(t) ? 'Stockist' : /other|अन्य|others/.test(t) ? 'Other' : 'Doctor';
       const cat = String(p.category || '').trim().toUpperCase();
       const rec = { ID: id_(), Type: type, Name: name, Speciality: clean_(p.speciality, 40), Clinic: clean_(p.clinic, 80), Area: area, Phone: phone,
         Address: clean_(p.address, 200), Category: ['A', 'B', 'C'].indexOf(cat) >= 0 ? cat : 'B', Lat: '', Lng: '', MR_ID: owner.ID, 'MR Name': owner.Name,
@@ -860,7 +868,7 @@ function monthlySummary(key, month, mrId) {
       daysWorked: new Set(ma.filter(a => a['Start Time']).map(a => a.Date).concat(met.map(v => v.Date))).size,
       avgStart: avg(starts), avgEnd: avg(ma.map(a => a['End Time']).filter(Boolean)),
       visits: met.length, notMet: mv.length - met.length,
-      byType: { Doctor: met.filter(v => v.Type === 'Doctor').length, Chemist: met.filter(v => v.Type === 'Chemist').length, Stockist: met.filter(v => v.Type === 'Stockist').length },
+      byType: { Doctor: met.filter(v => v.Type === 'Doctor').length, Chemist: met.filter(v => v.Type === 'Chemist').length, Stockist: met.filter(v => v.Type === 'Stockist').length, Other: met.filter(v => v.Type === 'Other').length },
       uniqueDoctors: new Set(met.filter(v => v.Type === 'Doctor').map(v => v.Party_ID)).size, totalDoctors: docs.length, coverage: cov,
       calls: calls.filter(mine).length, connected: calls.filter(mine).filter(c => /baat hui|call hui/i.test(c.Outcome)).length,
       samples: byProd(samples.filter(mine), r => num_(r.Qty)), samplesTotal: sum(samples.filter(mine), r => num_(r.Qty)),
