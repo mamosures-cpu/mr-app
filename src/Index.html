@@ -437,7 +437,7 @@ function dayText(p){ var t=[]; if(p.visitDays) t.push(String(p.visitDays).split(
   if(p.visitDates) t.push(String(p.visitDates).split(',').join(', ')+' तारीख'); if(p.visitTime) t.push(p.visitTime); return t.join(' · '); }
 function carryPill(p){ return '<span class="pill late">⏰ छूटा · '+esc(fdate(p.carry.date))+(p.carry.why==='plan'?' का प्लान':' का दिन')+'</span>'; }
 // who must be met on `ymd` (for the plan screen): missed earlier, fixed day, follow-up date
-function mustOn(ymd){ var isT=ymd===D.today; return D.parties.filter(function(p){ if(isT && p.visitedToday) return false; return (p.carry && isT) || onDay(p, ymd) || p.nextDate===ymd; }); }
+function mustOn(ymd){ var isT=ymd===D.today; return D.parties.filter(function(p){ if(isT && p.visitedToday) return false; return onDay(p, ymd) || p.nextDate===ymd; }); }
 
 function attCard(){
   var a=D.attendance||{};
@@ -511,7 +511,7 @@ function sPlan(){
   else { h+='<div class="hint">⏰ किससे <b>कितने बजे</b> मिलना है, यहाँ लिखें। लिस्ट से चुनें या <b>नया डॉक्टर</b> यहीं जोड़ें। टाइम पर दबाकर बदलें या हटाएं।'+(area?'<br>📍 एरिया: <b>'+esc(area)+'</b>':'')+'</div>';
   h+='<div class="two"><button class="btn pri" data-act="slotadd">➕ जोड़ें / Add</button><button class="btn" data-act="autoplan">⚡ अपने आप बनाएं</button></div>'; }
   if(!past){ var inPl=pl.map(function(s){ return s.partyId; }); var mu=mustOn(dd).filter(function(p){ return inPl.indexOf(p.id)<0; });
-    if(mu.length) h+='<div class="card" style="border:2px solid var(--amb)"><div class="lbl">📌 '+esc(dl)+' इनसे मिलना है, पर प्लान में नहीं ('+mu.length+')</div><div style="display:flex;flex-direction:column;gap:6px;margin:8px 0">'+mu.map(function(p){ return '<div data-act="party" data-id="'+esc(p.id)+'" style="cursor:pointer"><b>'+TYPE[p.type].em+' '+esc(drName(p))+'</b> <span class="muted" style="font-size:.84rem">'+esc(p.area||'')+'</span><br>'+(p.carry?carryPill(p):onDay(p,dd)?'<span class="pill due">📅 इनका दिन'+(p.visitTime?' · '+esc(p.visitTime):'')+'</span>':'<span class="pill late">🔔 फॉलो-अप '+esc(fdate(p.nextDate))+'</span>')+'</div>'; }).join('')+'</div><button class="btn pri full" data-act="plmust">➕ सब '+esc(dl)+' के प्लान में जोड़ें</button></div>'; }
+    if(mu.length) h+='<div class="card" style="border:2px solid var(--amb)"><div class="lbl">📌 '+esc(dl)+' इनसे मिलना है, पर प्लान में नहीं ('+mu.length+')</div><div style="display:flex;flex-direction:column;gap:6px;margin:8px 0">'+mu.map(function(p){ return '<div data-act="party" data-id="'+esc(p.id)+'" style="cursor:pointer"><b>'+TYPE[p.type].em+' '+esc(drName(p))+'</b> <span class="muted" style="font-size:.84rem">'+esc(p.area||'')+'</span><br>'+(p.nextDate===dd?'<span class="pill due">🔔 फॉलो-अप'+(p.nextTime?' · '+esc(p.nextTime):'')+'</span>':'<span class="pill due">📅 इनका दिन'+(p.visitTime?' · '+esc(p.visitTime):'')+'</span>')+'</div>'; }).join('')+'</div><button class="btn pri full" data-act="plmust">➕ सब '+esc(dl)+' के प्लान में जोड़ें</button></div>'; }
   if(pl.length) h+='<div class="stats"><div class="stat"><b>'+pl.length+'</b><span>🗓️ प्लान</span></div><div class="stat"><b>'+done+'</b><span>✅ पूरा</span></div><div class="stat"><b>'+(pl.length-done)+'</b><span>⏳ बाकी</span></div></div>';
   if(!pl.length) h+='<div class="card empty"><span class="em">🗓️</span><p>'+(past?'इस दिन का कोई प्लान नहीं था।':'इस दिन का प्लान खाली है।<br><b>➕ जोड़ें</b> से डॉक्टर और टाइम डालें, या <b>⚡ अपने आप बनाएं</b>।')+'</p></div>';
   var areas=[]; pl.forEach(function(s){ if(areas.indexOf(s.area||'')<0) areas.push(s.area||''); });
@@ -527,7 +527,7 @@ function sPlan(){
 function nextSlotTime(){ var pl=(P.data&&P.data.date===planDate())?P.data.slots:(D.dayPlan||[]); if(!pl.length) return '10:00'; var t=pl[pl.length-1].time.split(':'); var m=(+t[0])*60+(+t[1])+30; return pad(Math.min(23,Math.floor(m/60)))+':'+pad(m%60); }
 function planArea(){ return planDate()===D.today?D.todayArea:((P.data&&P.data.area)||''); }
 function slotSheet(){
-  var tabs='<div class="two"><button class="btn'+(P.tab==='list'?' pri':'')+'" data-act="sltab" data-v="list">📋 लिस्ट से चुनें</button><button class="btn'+(P.tab==='new'?' pri':'')+'" data-act="sltab" data-v="new">➕ नया डॉक्टर</button></div>';
+  var tabs='<div class="two"><button class="btn'+(P.tab==='list'?' pri':'')+'" data-act="sltab" data-v="list">📋 लिस्ट से चुनें</button><button class="btn" data-act="sltab" data-v="new">➕ नया जोड़ें</button></div>';
   var head='<h3>➕ '+esc(planDate()===D.today?'आज':fdate(planDate()))+' के प्लान में जोड़ें</h3>'+tabs+'<div class="field"><label for="slotT">⏰ कितने बजे मिलेंगे?</label><input class="in" type="time" id="slotT" value="'+esc((P.nf&&P.nf.time)||nextSlotTime())+'"></div>';
   if(P.tab==='new'){ var f=P.nf||(P.nf={type:'Doctor',name:'',phone:'',area:planArea(),address:''});
     return sheet(head+'<div class="types">'+['Doctor','Chemist','Stockist','Other'].map(function(t){ return '<button class="type" data-act="sltype" data-t="'+t+'" aria-pressed="'+(f.type===t)+'"><span class="em">'+TYPE[t].em+'</span>'+TYPE[t].hi+'</button>'; }).join('')+'</div>'
@@ -882,7 +882,7 @@ function sDone(r){
 
 function sAdd(id){
   var p=id?party(id):null;
-  if(!A || A.id!==(id||'')) A=p?{id:p.id,type:p.type,name:p.name,speciality:p.speciality,clinic:p.clinic,area:p.area,city:p.city||'',phone:p.phone,address:p.address,category:p.category||'B',lat:'',lng:'',dob:p.dob||'',anniversary:p.anniversary||'',visitDays:p.visitDays||'',visitDates:p.visitDates||'',visitTime:p.visitTime||'',meetDate:(p.nextDate&&p.nextDate>=D.today)?p.nextDate:'',meetTime:(p.nextDate&&p.nextDate>=D.today)?(p.nextTime||''):''}:{id:'',type:'Doctor',name:'',speciality:'',clinic:'',area:(nav[nav.length-1].area)||D.todayArea||'',city:'',phone:'',address:'',category:'B',lat:'',lng:'',dob:'',anniversary:'',visitDays:'',visitDates:'',visitTime:'',meetDate:D.today,meetTime:''};
+  if(!A || A.id!==(id||'')) A=p?{id:p.id,type:p.type,name:p.name,speciality:p.speciality,clinic:p.clinic,area:p.area,city:p.city||'',phone:p.phone,address:p.address,category:p.category||'B',lat:'',lng:'',dob:p.dob||'',anniversary:p.anniversary||'',visitDays:p.visitDays||'',visitDates:p.visitDates||'',visitTime:p.visitTime||'',meetDate:(p.nextDate&&p.nextDate>=D.today)?p.nextDate:'',meetTime:(p.nextDate&&p.nextDate>=D.today)?(p.nextTime||''):''}:{id:'',type:'Doctor',name:'',speciality:'',clinic:'',area:(nav[nav.length-1].area)||D.todayArea||'',city:'',phone:'',address:'',category:'B',lat:'',lng:'',dob:'',anniversary:'',visitDays:'',visitDates:'',visitTime:'',meetDate:cur().meet||D.today,meetTime:cur().mtime||'',toPlan:!!cur().toPlan};
   if(!A.city && A.area) A.city=(D.areaCity||{})[A.area]||'';
   var h=top(id?'✏️ Edit':'➕ नया जोड़ें / Add new','',true)+'<div class="stack">'+(id?'':'<button class="btn full" data-act="import">📥 पूरी लिस्ट एक साथ अपलोड करें (Excel / CSV)</button>')+'<div class="types">'+['Doctor','Chemist','Stockist','Other'].map(function(t){ return '<button class="type" data-act="atype" data-t="'+t+'" aria-pressed="'+(A.type===t)+'"><span class="em">'+TYPE[t].em+'</span>'+TYPE[t].hi+'<small class="muted">'+t+'</small></button>'; }).join('')+'</div>';
   h+='<div class="card stack" style="padding-top:14px">';
@@ -897,7 +897,7 @@ function sAdd(id){
   var tmr=addDays(D.today,1);
   h+='<div class="field" style="border:2px solid var(--pri);border-radius:12px;padding:10px"><span class="lbl">📅 कब मिलना है? / Meet date</span><div class="chips"><button class="chip" data-act="ameet" data-v="'+D.today+'" aria-pressed="'+(A.meetDate===D.today)+'">आज</button><button class="chip" data-act="ameet" data-v="'+tmr+'" aria-pressed="'+(A.meetDate===tmr)+'">कल</button><button class="chip" data-act="ameet" data-v="" aria-pressed="'+(!A.meetDate)+'">अभी तय नहीं</button></div>'
     +'<div class="two" style="margin-top:8px"><div class="field"><label for="a_meet">या तारीख चुनें</label><input class="in" type="date" id="a_meet" min="'+D.today+'" value="'+esc(A.meetDate||'')+'"></div><div class="field"><label for="a_mtime">⏰ टाइम (optional)</label><input class="in" type="time" id="a_mtime" value="'+esc(A.meetTime||'')+'"></div></div>'
-    +'<p class="muted" style="margin:6px 0 0;font-size:.8rem">'+(A.meetDate?'ये <b>'+esc(A.meetDate===D.today?'आज':niceDay(A.meetDate))+'</b> के 🔔 फॉलो-अप और 🗓️ प्लान में दिखेंगे।':'तारीख नहीं चुनी — सिर्फ लिस्ट में रहेंगे।')+'</p></div>';
+    +'<p class="muted" style="margin:6px 0 0;font-size:.8rem">'+(A.meetDate?'ये <b>'+esc(A.meetDate===D.today?'आज':niceDay(A.meetDate))+'</b> के 🔔 फॉलो-अप और 🗓️ प्लान में जुड़ जाएंगे।':'तारीख नहीं चुनी — सिर्फ लिस्ट में रहेंगे।')+'</p></div>';
   if(A.type==='Doctor') h+='<div class="field"><span class="lbl">Category (kitni baar milna hai)</span><div class="chips">'+[['A','A · har hafte'],['B','B · 15 din'],['C','C · mahine mein']].map(function(c){ return '<button class="chip" data-act="acat" data-v="'+c[0]+'" aria-pressed="'+(A.category===c[0])+'">'+c[1]+'</button>'; }).join('')+'</div></div>';
   var vd=String(A.visitDays||'').split(',');
   h+='<div class="field" style="border-top:1px dashed var(--line,#ddd);padding-top:10px"><span class="lbl">🗓️ मिलने का दिन / Visit day <small class="muted">(optional · एक से ज़्यादा चुन सकते हैं)</small></span><div class="chips">'+WEEK.map(function(w){ return '<button class="chip" data-act="aday" data-v="'+w[0]+'" aria-pressed="'+(vd.indexOf(w[0])>=0)+'">'+w[1]+'</button>'; }).join('')+'</div></div>';
@@ -912,7 +912,12 @@ function keepAddInputs(){ if(!A) return; ['name','clinic','area','city','phone']
   var me=$('#a_meet'), mt=$('#a_mtime'); if(me) A.meetDate=me.value; if(mt) A.meetTime=mt.value;
   var db=$('#a_dob'), an=$('#a_ann'); if(db) A.dob=db.value?db.value.slice(5):''; if(an) A.anniversary=an.value?an.value.slice(5):''; }
 function saveAdd(force){ A.force=!!force; busy(true);
-  return run('saveParty', A).then(function(newId){ busy(false); closeSheet(); var wasEdit=!!A.id; A=null; return refresh().then(function(){ toast(wasEdit?'✅ Update ho gaya':'✅ Jud gaya'); nav.pop(); if(!wasEdit) nav.push({s:'party', a:newId}); else { var c=cur(); c.hist=null; } render(); }); },
+  var md=A.meetDate, mt=A.meetTime, toPlan=A.toPlan;
+  return run('saveParty', A).then(function(newId){ var wasEdit=!!A.id;
+      var slot=(!wasEdit && md)?run('savePlanSlot',{time:mt||(md===planDate()?nextSlotTime():'10:00'), partyId:newId, date:md}).catch(function(){}):Promise.resolve();
+      return slot.then(function(){ busy(false); closeSheet(); A=null; return refresh(); }).then(function(){
+        toast(wasEdit?'✅ Update ho gaya':'✅ Jud gaya'+(md?' · '+(md===D.today?'आज':niceDay(md))+' के प्लान में':'')); nav.pop();
+        if(toPlan){ P.data=null; } else if(!wasEdit) nav.push({s:'party', a:newId}); else { var c=cur(); c.hist=null; } render(); }); },
     function(e){ busy(false); var m=(e&&e.message)||String(e); if(m.indexOf('DUP:')>=0){ sheet('<h3>⚠️ ये पहले से लिस्ट में है?</h3><div class="card">'+esc(m.slice(m.indexOf('DUP:')+4))+'</div><p class="muted" style="margin:0">Same naam + area ya same mobile number mila. Dobara jodne se list mein do baar aayega.</p><button class="btn" data-act="close-sheet">❌ नहीं जोड़ना / Cancel</button><button class="btn pri" data-act="asave-force">➕ फिर भी जोड़ें / Add anyway</button>'); return; } fail(e); }); }
 
 function sReport(text){
@@ -1231,7 +1236,8 @@ document.addEventListener('click', function(e){
     case 'plan': P.date=''; P.data=null; return (cur().s==='plan')?render():go('plan');
     case 'pdate': P.date=el.dataset.v; P.data=null; return render();
     case 'slotadd': P.tab='list'; P.nf=null; P.af=undefined; return slotSheet();
-    case 'sltab': keepNf(); var tm0=($('#slotT')||{}).value; P.tab=el.dataset.v; if(P.tab==='new' && !P.nf) P.nf={type:'Doctor',name:'',phone:'',area:planArea(),address:'',time:tm0}; else if(P.nf && tm0) P.nf.time=tm0; slotSheet(); var q0=$('#slotQ'); if(q0 && $('#slotT') && tm0) $('#slotT').value=tm0; return;
+    case 'sltab': if(el.dataset.v==='new'){ var tmN=($('#slotT')||{}).value||nextSlotTime(); closeSheet(); A=null; nav.push({s:'add', area:planArea(), meet:planDate(), mtime:tmN, toPlan:true}); render(); window.scrollTo(0,0); return; }
+      keepNf(); var tm0=($('#slotT')||{}).value; P.tab=el.dataset.v; if(P.tab==='new' && !P.nf) P.nf={type:'Doctor',name:'',phone:'',area:planArea(),address:'',time:tm0}; else if(P.nf && tm0) P.nf.time=tm0; slotSheet(); var q0=$('#slotQ'); if(q0 && $('#slotT') && tm0) $('#slotT').value=tm0; return;
     case 'slarea': { var t0=($('#slotT')||{}).value; P.af=el.dataset.v; slotSheet(); if(t0&&$('#slotT')) $('#slotT').value=t0; return; }
     case 'slall': { var tm1=($('#slotT')||{}).value||'10:00'; var ar1=el.dataset.v;
       return call('autoPlan', tm1, 30, planDate(), ar1, true).then(function(n){ closeSheet(); toast(n?'✅ '+ar1+' के '+n+' लोग '+tm1+' से हर 30 मिनट पर जुड़ गए':'Sab pehle se plan mein hain'); return reloadPlan(); }); }
