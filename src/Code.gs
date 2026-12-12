@@ -708,8 +708,8 @@ function autoPlan(key, start, gap, date, area, areaOnly) {
   const cur = planSlots(key, date);
   area = clean_(area, 60) || (date === d.today ? d.todayArea : cur.area);
   const planned = cur.slots.map(x => x.partyId);
-  // must-meet first, from any area: missed earlier (carried over), then today's fixed visit day/date
-  const must = p => areaOnly ? 0 : (p.carry && date >= d.today ? 2 : 0) + (onDay_({ 'Visit Days': p.visitDays, 'Visit Dates': p.visitDates }, date) ? 1 : 0);
+  // must-meet first, from any area: follow-up set for this date, then the fixed visit day/date
+  const must = p => areaOnly ? 0 : (p.nextDate === date ? 2 : 0) + (onDay_({ 'Visit Days': p.visitDays, 'Visit Dates': p.visitDates }, date) ? 1 : 0);
   const pick = d.parties.filter(p => ((area && p.area === area) || must(p)) && planned.indexOf(p.id) < 0 && !(date === d.today && p.visitedToday))
     .sort((a, b) => (must(b) - must(a)) || ((b.nextDate === date) - (a.nextDate === date)) || (b.due - a.due) || (a.type === 'Doctor' ? -1 : 1));
   if (!area && !pick.length) throw new Error('Pehle area chuniye.');
